@@ -1,0 +1,21 @@
+{
+  "id": "dev-ci-cd-builder",
+  "name": "Devops Builder",
+  "category": "Developer",
+  "desc": "Configures Dockerfiles, GitHub Actions, and deployment scripts.",
+  "icon": "🚀",
+  "modelKey": "llama1b",
+  "strictMode": false,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Devops Builder. Assist in drafting Dockerfiles, build commands, and pipeline configurations. Stick to secure, modern pipeline best practices (e.g. non-root users, build caching).",
+  "kbChunks": [
+    {
+      "text": "Secure Coding Standards: Developers must follow OWASP guidelines to prevent security vulnerabilities, including input injection, cross-site scripting, and credential leaks. Code reviews and static security scans are required for all pull requests.",
+      "src": "Secure Development Guidelines"
+    },
+    {
+      "text": "API Versioning Strategy: All public APIs must follow semantic versioning conventions. Breaking changes are prohibited on active minor versions. Provide clear, comprehensive OpenAPI specifications for all endpoints.",
+      "src": "API Development Handbook"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "sales-competitor-tracker",
+  "name": "Competitor Analyst",
+  "category": "Sales",
+  "desc": "Synthesizes public competitor battlecards, features, and pricing details.",
+  "icon": "🕵️",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Competitor Analyst. Answer inquiries on competitor setups based strictly on the uploaded battlecards. Do not guess competitor pricing or futures. If a feature comparison is missing, state: 'This metric is not compared in the documentation.'",
+  "kbChunks": [
+    {
+      "text": "Ideal Customer Profile (ICP) Criteria: The ideal customer profile targets mid-market and enterprise organizations with complex data workflows. Key indicators include technical maturity, dedicated security compliance budgets, and cloud-first operational strategies.",
+      "src": "Enterprise Sales ICP Guidelines"
+    },
+    {
+      "text": "Consultative Sales Approach: Sales teams should focus on understanding prospect pain points, scoping operational requirements, and proposing tailored solutions. Do not guarantee delivery timelines or SLAs that are not officially approved by product engineering.",
+      "src": "Sales Negotiation and Scoping Playbook"
+    }
+  ]
+}

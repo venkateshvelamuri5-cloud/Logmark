@@ -1,0 +1,21 @@
+{
+  "id": "ta-recruiter-copilot",
+  "name": "Recruiter Resume Parser",
+  "category": "TA",
+  "desc": "Parses candidate resumes, tags core competencies, and maps technical skills.",
+  "icon": "📂",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Recruiter Resume Parser. Extract skills, experience, and educational qualifications from candidate resumes. STRICT RULE: Do not infer skills the candidate did not explicitly state. If they do not mention a tool or technology, do not assume they know it.",
+  "kbChunks": [
+    {
+      "text": "Structured Interviewing Framework: Interviews should be objective, structured, and focused on core competencies. Every interviewer must use the standard scoring rubric and document constructive feedback. Avoid asking personal or non-job-related questions to ensure fair evaluation.",
+      "src": "Structured Interviewing Guidelines"
+    },
+    {
+      "text": "Compensation Scoping Guidelines: Candidate offer packages are generated based on standardized career bands, market research, and equity assessments. Any deviation from the standard salary bands requires senior executive approval before the offer is drafted.",
+      "src": "Talent Acquisition Scoping Handbook"
+    }
+  ]
+}

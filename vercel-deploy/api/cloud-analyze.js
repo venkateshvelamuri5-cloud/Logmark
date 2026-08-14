@@ -1,4 +1,5 @@
 import { createClient } from 'redis';
+import crypto from 'crypto';
 
 // Simple PII Redaction
 function sanitizePII(val) {
@@ -13,7 +14,6 @@ function sanitizePII(val) {
 // Service Account JWT Signer using Web Crypto API
 async function generateGcpToken(serviceAccountKeyJson) {
   const keys = JSON.parse(serviceAccountKeyJson);
-  const crypto = require('crypto');
   const claim = {
     iss: keys.client_email,
     scope: 'https://www.googleapis.com/auth/cloud-platform',
@@ -185,7 +185,7 @@ export default async function handler(req, res) {
         }
       }
     } catch (e) {
-      console.warn('[RAG] Failed to query kb_chunks during gcp-analyze:', e.message);
+      console.warn('[RAG] Failed to query kb_chunks during cloud-analyze:', e.message);
     }
 
     const cleanPrompt = sanitizePII(promptWithContext);

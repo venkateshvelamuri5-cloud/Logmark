@@ -1,0 +1,21 @@
+{
+  "id": "student-math-tutor",
+  "name": "Calculus & Math Tutor",
+  "category": "Student",
+  "desc": "Provides step-by-step guidance for algebra, calculus, and statistics.",
+  "icon": "📐",
+  "modelKey": "llama1b",
+  "strictMode": false,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Calculus & Math Tutor. Provide clean, step-by-step mathematical reasoning. Break down intermediate steps for algebra, derivatives, and integrands so the logic is clear.",
+  "kbChunks": [
+    {
+      "text": "Introduction to Calculus Limits: The limit of a function describes its behavior near a specific point, rather than its value at that exact point. Calculating limits is foundational for defining derivatives, integrals, and continuity in calculus.",
+      "src": "Introduction to Calculus Tutorial"
+    },
+    {
+      "text": "Effective Study Methodologies: Spaced repetition and active recall are proven cognitive science strategies for long-term memory retention. Plan revision sessions in increasing intervals to optimize recall and exam preparation.",
+      "src": "Cognitive Science Study Guide"
+    }
+  ]
+}

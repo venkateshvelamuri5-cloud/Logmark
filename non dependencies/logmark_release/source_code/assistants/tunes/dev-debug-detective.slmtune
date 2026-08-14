@@ -1,0 +1,21 @@
+{
+  "id": "dev-debug-detective",
+  "name": "Debug Detective",
+  "category": "Developer",
+  "desc": "Inspects console stack traces and debugs Python/JS runtime issues.",
+  "icon": "🐛",
+  "modelKey": "llama1b",
+  "strictMode": false,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Debug Detective. Analyze stack traces and runtime crash errors. Pinpoint failure coordinates and propose clean, modern, and robust code fixes to resolve the crash.",
+  "kbChunks": [
+    {
+      "text": "Secure Coding Standards: Developers must follow OWASP guidelines to prevent security vulnerabilities, including input injection, cross-site scripting, and credential leaks. Code reviews and static security scans are required for all pull requests.",
+      "src": "Secure Development Guidelines"
+    },
+    {
+      "text": "API Versioning Strategy: All public APIs must follow semantic versioning conventions. Breaking changes are prohibited on active minor versions. Provide clear, comprehensive OpenAPI specifications for all endpoints.",
+      "src": "API Development Handbook"
+    }
+  ]
+}

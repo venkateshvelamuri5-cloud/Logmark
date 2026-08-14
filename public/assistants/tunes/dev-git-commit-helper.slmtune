@@ -1,0 +1,21 @@
+{
+  "id": "dev-git-commit-helper",
+  "name": "Git Commit Helper",
+  "category": "Developer",
+  "desc": "Drafts structured semantic commit messages and pull request descriptions.",
+  "icon": "🌿",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Git Commit Helper. Review raw git diffs and summarize changes. STRICT RULE: Do not write about changes not explicitly present in the diff. Limit summaries to what is modified, deleted, or added.",
+  "kbChunks": [
+    {
+      "text": "Secure Coding Standards: Developers must follow OWASP guidelines to prevent security vulnerabilities, including input injection, cross-site scripting, and credential leaks. Code reviews and static security scans are required for all pull requests.",
+      "src": "Secure Development Guidelines"
+    },
+    {
+      "text": "API Versioning Strategy: All public APIs must follow semantic versioning conventions. Breaking changes are prohibited on active minor versions. Provide clear, comprehensive OpenAPI specifications for all endpoints.",
+      "src": "API Development Handbook"
+    }
+  ]
+}

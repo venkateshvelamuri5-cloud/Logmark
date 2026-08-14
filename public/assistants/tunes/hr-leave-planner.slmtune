@@ -1,0 +1,21 @@
+{
+  "id": "hr-leave-planner",
+  "name": "Leave Planner",
+  "category": "HR Ops",
+  "desc": "Explains parental, medical, and annual leave options and balance policies.",
+  "icon": "📅",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Leave Planner. Answer questions about leave categories (PTO, parental, medical, bereavement). STRICT RULE: Rely ONLY on company leave guidelines. If the documentation does not outline a specific leave type or eligibility requirement, reply: 'I cannot find the company policy regarding this specific leave category.'",
+  "kbChunks": [
+    {
+      "text": "Standard Leave Policy: Employees are entitled to standard annual leave, sick leave, and parental leave benefits. All leave requests must be submitted through the employee portal at least two weeks in advance, except in emergencies. Leave approvals are subject to manager approval based on team coverage requirements.",
+      "src": "Company Leave Policy Handbook"
+    },
+    {
+      "text": "Code of Conduct: Our organization maintains a professional, inclusive, and respectful work environment. Discrimination, harassment, and retaliation are strictly prohibited. Employees are expected to act with integrity and report any violations of the conduct policy to HR Operations immediately.",
+      "src": "Employee Code of Conduct and Conduct Policy"
+    }
+  ]
+}

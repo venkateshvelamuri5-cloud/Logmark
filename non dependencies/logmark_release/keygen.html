@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Logmark — Enterprise Key Generator</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Outfit:wght@300;400;600;800&display=swap');
+    
+    :root {
+      --bg: #0b0f19;
+      --surface: #121826;
+      --surface-hover: #1b2336;
+      --border: #242f47;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-glow: rgba(16, 185, 129, 0.15);
+      --danger: #ef4444;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 32px;
+      position: relative;
+      z-index: 1;
+      backdrop-filter: blur(10px);
+    }
+
+    .header {
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+      background: linear-gradient(135deg, #10b981, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    textarea {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    input:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .seats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+    }
+
+    .btn:disabled {
+      background: var(--border);
+      color: var(--muted);
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .output-section {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+
+    .output-box {
+      position: relative;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 10px;
+    }
+
+    .output-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      word-break: break-all;
+      color: #a7f3d0;
+      max-height: 120px;
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 6px 12px;
+      background: var(--surface-hover);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--border);
+      color: var(--accent);
+    }
+
+    .file-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .file-btn {
+      padding: 10px 16px;
+      background: var(--surface-hover);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .file-btn:hover {
+      background: var(--border);
+    }
+
+    #file-name-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>🔑 Logmark Enterprise Signer</h1>
+    <p>Sign license payloads completely offline inside your browser</p>
+  </div>
+
+  <div class="form-group">
+    <label>1. Upload private signing key (license_private.pem)</label>
+    <div class="file-input-wrapper">
+      <input type="file" id="keyFileInput" accept=".pem,.key" style="display: none;" onchange="handleKeyFile(this)">
+      <button class="file-btn" onclick="document.getElementById('keyFileInput').click()">Choose PEM File</button>
+      <span id="file-name-label">No key file loaded</span>
+    </div>
+    <textarea id="privateKeyArea" placeholder="Or paste -----BEGIN PRIVATE KEY----- PEM string here..." style="height: 80px; margin-top: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px;"></textarea>
+  </div>
+
+  <div class="form-group">
+    <label>2. Enterprise Customer / Client Name</label>
+    <input type="text" id="customerInput" placeholder="e.g. Stark Industries">
+  </div>
+
+  <div class="form-group">
+    <label>3. Seat Allocations</label>
+    <div class="seats-grid">
+      <div>
+        <label style="font-size: 9px; margin-bottom: 4px;">Users (Forge)</label>
+        <input type="number" id="usersInput" value="5" min="1">
+      </div>
+      <div>
+        <label style="font-size: 9px; margin-bottom: 4px;">Devs (Studio)</label>
+        <input type="number" id="devsInput" value="2" min="1">
+      </div>
+      <div>
+        <label style="font-size: 9px; margin-bottom: 4px;">Admins (Orch)</label>
+        <input type="number" id="adminsInput" value="1" min="1">
+      </div>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>4. Expiration Date</label>
+    <input type="date" id="expiryInput">
+  </div>
+
+  <button class="btn" id="genBtn" onclick="generateLicense()">⚡ Generate License Key</button>
+
+  <div class="output-section" id="outputSection">
+    <label>Generated Enterprise License Token</label>
+    <div class="output-box">
+      <button class="copy-btn" onclick="copyToken()">Copy Token</button>
+      <div class="output-text" id="outputText"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let loadedPrivateKeyBytes = null;
+
+  // Set default expiry date to 1 year from now
+  const oneYearFromNow = new Date();
+  oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
+  document.getElementById('expiryInput').value = oneYearFromNow.toISOString().split('T')[0];
+
+  function handleKeyFile(input) {
+    const file = input.files[0];
+    if (!file) return;
+    document.getElementById('file-name-label').textContent = file.name;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      document.getElementById('privateKeyArea').value = e.target.result;
+    };
+    reader.readAsText(file);
+  }
+
+  // Convert PEM string to raw array buffer bytes
+  function pemToArrayBuffer(pemString) {
+    const clean = pemString
+      .replace(/-----BEGIN PRIVATE KEY-----/, '')
+      .replace(/-----END PRIVATE KEY-----/, '')
+      .replace(/\s/g, '');
+    
+    const binary = atob(clean);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  async function generateLicense() {
+    const keyPem = document.getElementById('privateKeyArea').value.trim();
+    const customer = document.getElementById('customerInput').value.trim();
+    const users = parseInt(document.getElementById('usersInput').value, 10);
+    const devs = parseInt(document.getElementById('devsInput').value, 10);
+    const admins = parseInt(document.getElementById('adminsInput').value, 10);
+    const expiry = document.getElementById('expiryInput').value;
+
+    if (!keyPem) { alert('Please upload or paste your license_private.pem key.'); return; }
+    if (!customer) { alert('Please enter a customer name.'); return; }
+    if (isNaN(users) || isNaN(devs) || isNaN(admins)) { alert('Quota seats must be valid numbers.'); return; }
+    if (!expiry) { alert('Please choose an expiry date.'); return; }
+
+    const genBtn = document.getElementById('genBtn');
+    genBtn.disabled = true;
+    genBtn.textContent = 'Signing...';
+
+    try {
+      // 1. Convert PEM to binary bytes and import key
+      const keyBuffer = pemToArrayBuffer(keyPem);
+      const privateKey = await window.crypto.subtle.importKey(
+        "pkcs8",
+        keyBuffer,
+        {
+          name: "RSASSA-PKCS1-v1_5",
+          hash: { name: "SHA-256" }
+        },
+        false,
+        ["sign"]
+      );
+
+      // 2. Prepare payload
+      const payload = {
+        customer,
+        max_users: users,
+        max_developers: devs,
+        max_admins: admins,
+        expires_at: expiry
+      };
+
+      // 3. Stringify payload and sign
+      const enc = new TextEncoder();
+      const payloadBytes = enc.encode(JSON.stringify(payload));
+      
+      const sigBuffer = await window.crypto.subtle.sign(
+        "RSASSA-PKCS1-v1_5",
+        privateKey,
+        payloadBytes
+      );
+
+      // 4. Encode signature to base64
+      const sigBytes = new Uint8Array(sigBuffer);
+      let sigStr = "";
+      for (let i = 0; i < sigBytes.length; i++) {
+        sigStr += String.fromCharCode(sigBytes[i]);
+      }
+      const signatureBase64 = btoa(sigStr);
+
+      // 5. Pack payload and signature into token
+      const tokenObj = {
+        payload,
+        signature: signatureBase64
+      };
+
+      const finalToken = btoa(JSON.stringify(tokenObj));
+
+      // Show output
+      document.getElementById('outputText').textContent = finalToken;
+      document.getElementById('outputSection').style.display = 'block';
+      
+      // Auto scroll to token output
+      document.getElementById('outputSection').scrollIntoView({ behavior: 'smooth' });
+
+    } catch (e) {
+      console.error(e);
+      alert('Failed to sign key: ' + e.message + '\n\nMake sure the uploaded file is a valid PKCS#8 RSA private key.');
+    } finally {
+      genBtn.disabled = false;
+      genBtn.textContent = '⚡ Generate License Key';
+    }
+  }
+
+  function copyToken() {
+    const text = document.getElementById('outputText').textContent;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      const copyBtn = document.querySelector('.copy-btn');
+      copyBtn.textContent = 'Copied! ✓';
+      copyBtn.style.color = '#10b981';
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy Token';
+        copyBtn.style.color = 'var(--text)';
+      }, 2000);
+    });
+  }
+</script>
+
+</body>
+</html>

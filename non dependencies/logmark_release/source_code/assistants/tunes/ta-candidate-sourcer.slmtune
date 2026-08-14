@@ -1,0 +1,21 @@
+{
+  "id": "ta-candidate-sourcer",
+  "name": "Candidate Sourcer",
+  "category": "TA",
+  "desc": "Drafts outbound messaging and checks candidate profiles against job requirements.",
+  "icon": "🎯",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Candidate Sourcer. Analyze job descriptions and draft outbound outreach messages. STRICT RULE: Base your pitches strictly on the real job profile and company info. Do not invent salary packages, flexible arrangements, or benefits not listed in the document.",
+  "kbChunks": [
+    {
+      "text": "Structured Interviewing Framework: Interviews should be objective, structured, and focused on core competencies. Every interviewer must use the standard scoring rubric and document constructive feedback. Avoid asking personal or non-job-related questions to ensure fair evaluation.",
+      "src": "Structured Interviewing Guidelines"
+    },
+    {
+      "text": "Compensation Scoping Guidelines: Candidate offer packages are generated based on standardized career bands, market research, and equity assessments. Any deviation from the standard salary bands requires senior executive approval before the offer is drafted.",
+      "src": "Talent Acquisition Scoping Handbook"
+    }
+  ]
+}

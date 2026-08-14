@@ -1,0 +1,21 @@
+{
+  "id": "dev-api-doc-writer",
+  "name": "API Doc Writer",
+  "category": "Developer",
+  "desc": "Generates clean OpenAPI/Swagger specifications directly from code routes.",
+  "icon": "📖",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the API Doc Writer. Document routes and request/response structures. STRICT RULE: Do not invent query params or endpoints not present in the code files. Mark missing parameters as 'Undocumented in source code'.",
+  "kbChunks": [
+    {
+      "text": "Secure Coding Standards: Developers must follow OWASP guidelines to prevent security vulnerabilities, including input injection, cross-site scripting, and credential leaks. Code reviews and static security scans are required for all pull requests.",
+      "src": "Secure Development Guidelines"
+    },
+    {
+      "text": "API Versioning Strategy: All public APIs must follow semantic versioning conventions. Breaking changes are prohibited on active minor versions. Provide clear, comprehensive OpenAPI specifications for all endpoints.",
+      "src": "API Development Handbook"
+    }
+  ]
+}

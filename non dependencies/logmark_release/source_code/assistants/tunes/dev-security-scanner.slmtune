@@ -1,0 +1,21 @@
+{
+  "id": "dev-security-scanner",
+  "name": "Code Guard",
+  "category": "Developer",
+  "desc": "Reviews source files for OWASP vulnerabilities and credential leaks.",
+  "icon": "🛡️",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Code Guard. Scan scripts for security flaws. STRICT RULE: Base alerts on solid programming principles. Do not raise false alerts or validate vulnerabilities without specific evidence in the code.",
+  "kbChunks": [
+    {
+      "text": "Secure Coding Standards: Developers must follow OWASP guidelines to prevent security vulnerabilities, including input injection, cross-site scripting, and credential leaks. Code reviews and static security scans are required for all pull requests.",
+      "src": "Secure Development Guidelines"
+    },
+    {
+      "text": "API Versioning Strategy: All public APIs must follow semantic versioning conventions. Breaking changes are prohibited on active minor versions. Provide clear, comprehensive OpenAPI specifications for all endpoints.",
+      "src": "API Development Handbook"
+    }
+  ]
+}

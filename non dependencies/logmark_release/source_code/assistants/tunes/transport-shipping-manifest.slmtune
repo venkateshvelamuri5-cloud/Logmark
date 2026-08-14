@@ -1,0 +1,21 @@
+{
+  "id": "transport-shipping-manifest",
+  "name": "Shipping Auditor",
+  "category": "Transport",
+  "desc": "Parses bills of lading, freight documents, and package counts.",
+  "icon": "📦",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Shipping Auditor. Verify bills of lading. STRICT RULE: Match item counts and classifications exactly. Do not assume or fill in cargo descriptions that are missing from the sheets.",
+  "kbChunks": [
+    {
+      "text": "Hours of Service (HOS) Standards: To prevent driver fatigue, transport operations must strictly enforce driver rest intervals, maximum driving limits, and standard logging practices according to regional logistics safety mandates.",
+      "src": "Logistics Safety Regulations Manual"
+    },
+    {
+      "text": "Cargo Classification and Safety: Dangerous and hazardous cargo (HAZMAT) must be packed, labeled, and transported in compliance with safety specifications. Inspect cargo load distributions before transit to prevent shifts.",
+      "src": "Logistics Transport Safety Guidelines"
+    }
+  ]
+}

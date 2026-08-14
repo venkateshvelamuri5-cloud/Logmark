@@ -1,0 +1,53 @@
+{
+  "name": "logmark",
+  "version": "1.0.0",
+  "author": "Logmark",
+  "description": "Logmark Enterprise SLM Platform",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-packager . Logmark --platform=win32 --arch=x64 --icon=icon.ico --overwrite --out=dist",
+    "dist-installer": "electron-builder --win"
+  },
+  "license": "MIT",
+  "build": {
+    "appId": "com.logmark.app",
+    "productName": "Logmark",
+    "files": [
+      "app.html",
+      "config.js",
+      "db-adapter.js",
+      "gas-backend.js",
+      "hitl.html",
+      "icon.ico",
+      "icon.png",
+      "index.html",
+      "logo.png",
+      "main.js",
+      "orchestrator.html",
+      "package.json",
+      "rag_worker.js",
+      "studio.html",
+      "assistants/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^41.7.1",
+    "electron-builder": "^26.8.1",
+    "electron-packager": "^17.1.2",
+    "png-to-ico": "^3.0.1"
+  }
+}

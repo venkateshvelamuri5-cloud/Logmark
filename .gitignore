@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+.gemini/
+scratch/
+bin/llama-server.exe
+bin/*.gguf
+bin/

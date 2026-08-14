@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logmark Forge Suite</title>
+<style>
+  :root {
+    --sidebar-bg: #f8f9fa; /* Notion-like clean light grey */
+    --sidebar-hover: #e9ecef;
+    --sidebar-active: #dee2e6;
+    --sidebar-text: #475569; /* Slate grey for text */
+    --sidebar-active-text: #0f172a; /* Dark slate for active text */
+    --accent: #008080; /* Corporate clean teal */
+    --accent-hover: #006666;
+  }
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  body, html {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #ffffff;
+    color: #1e293b;
+  }
+  .app-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+  }
+  
+  /* Sidebar */
+  .sidebar {
+    width: 240px;
+    background: var(--sidebar-bg);
+    color: var(--sidebar-text);
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #e2e8f0;
+    z-index: 10;
+    flex-shrink: 0;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+  }
+  .sidebar-toggle {
+    position: absolute;
+    top: 24px;
+    right: -12px;
+    width: 24px;
+    height: 24px;
+    background: #ffffff;
+    color: var(--sidebar-text);
+    border: 1px solid #cbd5e1;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+    z-index: 15;
+    transition: transform 0.2s ease, background 0.2s, right 0.3s;
+    font-size: 11px;
+    font-weight: bold;
+    outline: none;
+  }
+  .sidebar-toggle:hover {
+    background: var(--sidebar-hover);
+    color: var(--sidebar-active-text);
+    transform: scale(1.05);
+  }
+  .sidebar-header {
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border-bottom: 1px solid #e2e8f0;
+    position: relative;
+    transition: padding 0.3s;
+  }
+  .sidebar-logo {
+    transition: opacity 0.2s ease, transform 0.3s;
+  }
+  .logo-wide {
+    width: 180px;
+    height: auto;
+    border-radius: 6px;
+  }
+  .logo-mini {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    display: none;
+  }
+  .sidebar-menu {
+    flex: 1;
+    padding: 16px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+    transition: padding 0.3s;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    color: var(--sidebar-text);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    position: relative;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .menu-item:hover {
+    background: var(--sidebar-hover);
+    color: var(--sidebar-active-text);
+  }
+  .menu-item.active {
+    background: var(--sidebar-active);
+    color: var(--sidebar-active-text);
+    border-color: #cbd5e1;
+  }
+  .menu-item.active::before {
+    content: '';
+    width: 4px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 2px;
+    position: absolute;
+    left: 6px;
+  }
+  .menu-item-icon {
+    font-size: 16px;
+    width: 20px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .sidebar-footer {
+    padding: 16px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+  }
+  .footer-full {
+    display: inline;
+  }
+  .footer-mini {
+    display: none;
+  }
+
+  /* Collapsed states */
+  .sidebar.collapsed {
+    width: 68px;
+  }
+  .sidebar.collapsed .sidebar-header {
+    padding: 24px 8px;
+  }
+  .sidebar.collapsed .logo-wide {
+    display: none;
+  }
+  .sidebar.collapsed .logo-mini {
+    display: block;
+  }
+  .sidebar.collapsed .sidebar-menu {
+    padding: 16px 4px;
+  }
+  .sidebar.collapsed .menu-item {
+    padding: 12px 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .sidebar.collapsed .menu-item span:not(.menu-item-icon) {
+    opacity: 0;
+    width: 0;
+    margin: 0;
+    display: none;
+  }
+  .sidebar.collapsed .menu-item-icon {
+    font-size: 18px;
+    width: auto;
+  }
+  .sidebar.collapsed .menu-item.active::before {
+    left: 2px;
+    height: 20px;
+  }
+  .sidebar.collapsed .footer-full {
+    display: none;
+  }
+  .sidebar.collapsed .footer-mini {
+    display: inline;
+  }
+  .sidebar.collapsed #sidebarUserSection {
+    padding: 12px 4px !important;
+    align-items: center;
+  }
+  .sidebar.collapsed #parentNameWrap,
+  .sidebar.collapsed #parentSignOutBtn {
+    display: none !important;
+  }
+
+  /* Main Content Frame */
+  .main-content {
+    flex: 1;
+    height: 100%;
+    position: relative;
+  }
+  iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #ffffff;
+  }
+
+  /* Loading Splash Screen */
+  .splash-screen {
+    position: fixed;
+    inset: 0;
+    background: #f8f9fa;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    transition: opacity 0.5s ease, visibility 0.5s ease;
+  }
+  .splash-logo {
+    width: 240px;
+    height: auto;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    animation: pulse 2.5s infinite ease-in-out;
+  }
+  .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #e2e8f0;
+    border-top: 3px solid var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 16px;
+  }
+  .loading-text {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 1px;
+  }
+  
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.8; transform: scale(0.98); }
+    50% { opacity: 1; transform: scale(1.02); }
+  }
+  .splash-screen.fade-out {
+    opacity: 0;
+    visibility: hidden;
+  }
+</style>
+</head>
+<body>
+
+<div class="splash-screen" id="splashScreen">
+  <img src="logo.png" alt="SLM Forge Logo" class="splash-logo">
+  <div class="spinner"></div>
+  <div class="loading-text">LOADING WORKSPACE</div>
+</div>
+
+<div class="app-container">
+  <!-- Sidebar Navigation -->
+  <div class="sidebar collapsed">
+    <div class="sidebar-header">
+      <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">&rang;</button>
+      <img src="logo.png" alt="SLM Forge Logo" class="sidebar-logo logo-wide">
+      <img src="icon.png" alt="SLM Forge Logo" class="sidebar-logo logo-mini">
+    </div>
+    
+    <div class="sidebar-menu">
+      <div class="menu-item active" onclick="loadPage('index.html', this)">
+        <span class="menu-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span>
+        <span>Workspace</span>
+      </div>
+      <div class="menu-item" onclick="loadPage('agents.html', this)">
+        <span class="menu-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><path d="M12 7v4M8 16h8"></path></svg></span>
+        <span>Autonomous Agents <span style="font-size:8px; background:#008080; color:white; padding:2px 4px; border-radius:3px; margin-left:4px; font-weight:800; vertical-align:middle; letter-spacing:0.5px;">BETA</span></span>
+      </div>
+      <div class="menu-item" onclick="loadPage('models.html', this)">
+        <span class="menu-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg></span>
+        <span>Logmark Registry</span>
+      </div>
+      <div class="menu-item" onclick="loadPage('studio.html', this)">
+        <span class="menu-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg></span>
+        <span>Developer Studio</span>
+      </div>
+      <div class="menu-item" onclick="loadPage('orchestrator.html', this)">
+        <span class="menu-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span>
+        <span>System Management</span>
+      </div>
+      <div class="menu-item" onclick="loadPage('hitl.html', this)">
+        <span class="menu-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
+        <span>Human Review</span>
+      </div>
+    </div>
+    
+    <div id="sidebarUserSection" style="padding: 12px 14px; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="openParentProfileModal()">
+        <div id="parentAvatar" style="width: 28px; height: 28px; border-radius: 50%; background: #008080; color: white; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0;">US</div>
+        <div id="parentNameWrap" style="display: flex; flex-direction: column; min-width: 0; flex: 1;">
+          <span id="parentName" style="font-size: 12px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">User</span>
+        </div>
+      </div>
+      <button onclick="parentSignOut()" style="background: transparent; border: 1px solid #fca5a5; color: #ef4444; padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer; transition: all 0.2s; width: 100%; display: block;" id="parentSignOutBtn">Sign out</button>
+    </div>
+    
+    <div class="sidebar-footer">
+      <span class="footer-full">Logmark Enterprise v9.0.4</span>
+      <span class="footer-mini">v9</span>
+    </div>
+  </div>
+
+  <!-- Main Content Frame -->
+  <div class="main-content" id="iframeContainer" style="width: 100%; height: 100%; position: relative;">
+    <iframe id="iframe-index.html" src="index.html" allow="clipboard-read; clipboard-write" style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: block;"></iframe>
+    <iframe id="iframe-agents.html" src="about:blank" allow="clipboard-read; clipboard-write" style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: none;"></iframe>
+    <iframe id="iframe-models.html" src="about:blank" allow="clipboard-read; clipboard-write" style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: none;"></iframe>
+    <iframe id="iframe-studio.html" src="about:blank" allow="clipboard-read; clipboard-write" style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: none;"></iframe>
+    <iframe id="iframe-orchestrator.html" src="about:blank" allow="clipboard-read; clipboard-write" style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: none;"></iframe>
+    <iframe id="iframe-hitl.html" src="about:blank" allow="clipboard-read; clipboard-write" style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: none;"></iframe>
+  </div>
+</div>
+<script src="config.js"></script>
+<script>
+  const appFrame = {
+    get src() {
+      const visibleFrame = Array.from(document.querySelectorAll('#iframeContainer iframe')).find(f => f.style.display === 'block');
+      return visibleFrame ? visibleFrame.src : '';
+    },
+    set src(url) {
+      const filename = url.split('/').pop().split('?')[0];
+      const targetFrame = document.getElementById('iframe-' + filename);
+      if (targetFrame) {
+        if (targetFrame.src === 'about:blank' || targetFrame.src === '') {
+          targetFrame.src = url;
+        }
+        document.querySelectorAll('#iframeContainer iframe').forEach(f => {
+          f.style.display = f === targetFrame ? 'block' : 'none';
+        });
+      }
+    },
+    get contentDocument() {
+      const visibleFrame = Array.from(document.querySelectorAll('#iframeContainer iframe')).find(f => f.style.display === 'block');
+      return visibleFrame ? visibleFrame.contentDocument : null;
+    },
+    get contentWindow() {
+      const visibleFrame = Array.from(document.querySelectorAll('#iframeContainer iframe')).find(f => f.style.display === 'block');
+      return visibleFrame ? visibleFrame.contentWindow : null;
+    },
+    addEventListener(event, callback) {
+      document.getElementById('iframe-index.html').addEventListener(event, callback);
+    }
+  };
+  const splashScreen = document.getElementById('splashScreen');
+
+  // Load collapsed state preference
+  document.addEventListener('DOMContentLoaded', () => {
+    const sidebar = document.querySelector('.sidebar');
+    const toggleBtn = document.getElementById('sidebarToggle');
+    const isCollapsed = localStorage.getItem('sidebar_collapsed') !== 'false';
+    if (isCollapsed) {
+      sidebar.classList.add('collapsed');
+      if (toggleBtn) toggleBtn.innerHTML = '&rang;';
+    } else {
+      sidebar.classList.remove('collapsed');
+      if (toggleBtn) toggleBtn.innerHTML = '&lang;';
+    }
+
+    // Dynamic sidebar visibility update
+    updateSidebarNavigation();
+    setInterval(updateSidebarNavigation, 1000);
+  });
+
+  async function updateSidebarNavigation() {
+    try {
+      const s = JSON.parse(localStorage.getItem('slmf_user') || 'null');
+      const agentsTab = document.querySelector('[onclick*="agents.html"]');
+      const modelsTab = document.querySelector('[onclick*="models.html"]');
+      const studioTab = document.querySelector('[onclick*="studio.html"]');
+      const orchTab = document.querySelector('[onclick*="orchestrator.html"]');
+      const hitlTab = document.querySelector('[onclick*="hitl.html"]');
+      
+      if (!s) {
+        if (agentsTab) agentsTab.style.display = 'none';
+        if (modelsTab) modelsTab.style.display = 'none';
+        if (studioTab) studioTab.style.display = 'none';
+        if (orchTab) orchTab.style.display = 'none';
+        if (hitlTab) hitlTab.style.display = 'none';
+        
+        // Safety guard: if user logged out, shut down tour immediately to prevent modal overlay blocks
+        if (typeof isTourRunning !== 'undefined' && isTourRunning) {
+          closeTour();
+        }
+        return;
+      }
+      
+      // User is logged in: show Model Hub & Agent Suite
+      if (agentsTab) agentsTab.style.display = 'flex';
+      if (modelsTab) modelsTab.style.display = 'flex';
+      
+      let isCommunity = true;
+      try {
+        const activeLicense = await getActiveLicense();
+        isCommunity = !activeLicense || activeLicense.customer === 'Community Edition' || activeLicense.customer === 'Community Sandbox';
+      } catch(e) {}
+      
+      const role = s.role || 'user';
+      const appAccess = s.appAccess || [];
+      
+      // Studio access: always visible by default for all users
+      const hasStudio = true;
+      if (studioTab) studioTab.style.display = 'flex';
+      
+      // Orchestrator access: admin or explicitly in appAccess (always visible in Community)
+      const hasOrch = isCommunity || role === 'admin' || appAccess.includes('orchestrator');
+      if (orchTab) orchTab.style.display = hasOrch ? 'flex' : 'none';
+      
+      // HITL access: admin, developer, or explicitly in appAccess (always visible in Community)
+      const hasHitl = isCommunity || role === 'admin' || role === 'developer' || appAccess.includes('hitl');
+      if (hitlTab) hitlTab.style.display = hasHitl ? 'flex' : 'none';
+    } catch(e) {}
+  }
+
+  function toggleSidebar() {
+    const sidebar = document.querySelector('.sidebar');
+    const toggleBtn = document.getElementById('sidebarToggle');
+    const collapsed = sidebar.classList.toggle('collapsed');
+    localStorage.setItem('sidebar_collapsed', collapsed);
+    if (toggleBtn) toggleBtn.innerHTML = collapsed ? '&rang;' : '&lang;';
+  }
+
+  // Fade out splash screen when initial frame content loads
+  appFrame.addEventListener('load', () => {
+    // Wait a brief moment to ensure visual assets are rendered
+    setTimeout(() => {
+      splashScreen.classList.add('fade-out');
+    }, 1500);
+  });
+
+  function loadPage(url, menuItem) {
+    // Set frame source
+    appFrame.src = url;
+    
+    // Update active class on menu items
+    document.querySelectorAll('.menu-item').forEach(item => {
+      item.classList.remove('active');
+    });
+    menuItem.classList.add('active');
+  }
+
+  // --- Onboarding Guided Tour (Runs on First Access) ---
+  const tourSteps = [
+    {
+      title: "Welcome to SLM Forge!",
+      text: "This interactive tour will guide you through your local AI workspace in 3 minutes. Let's start with the Model Hub.",
+      page: "index.html",
+      highlight: null
+    },
+    {
+      title: "The Model Hub",
+      text: "Here you can browse available AI models. Each card shows details like <b>parameters</b>, <b>VRAM capacity</b>, and context size. Click 'Download Model' to get started, or click the red <b>Delete</b> button to free up gigabytes of space on your drive when finished.",
+      page: "models.html",
+      highlight: null
+    },
+    {
+      title: "Your Local Workspace",
+      text: "Let's return to the chat workspace to see where and how you interact with models.",
+      page: "index.html",
+      highlight: null
+    },
+    {
+      title: "AI Assistants sidebar",
+      text: "Choose from pre-configured AI assistants tailored for HR, Finance, Dev, or general tasks. They are trained to use your organization's Knowledge Base automatically.",
+      page: "index.html",
+      highlight: ".sidebar"
+    },
+    {
+      title: "Chat Sessions List",
+      text: "Start fresh conversations by clicking <b>+ New Chat</b>. To organize your workspace, double-click a session name or click the pencil icon to rename it. Sessions are saved directly as physical log files on your PC.",
+      page: "index.html",
+      highlight: "#sessionList"
+    },
+    {
+      title: "Strict vs Open Mode",
+      text: "Toggle <b>Strict Response Mode</b>: When **ON**, it confines the assistant's context strictly to uploaded documents to prevent hallucinations. When **OFF**, it falls back to general training knowledge.",
+      page: "index.html",
+      highlight: "#strictModePanel"
+    },
+    {
+      title: "File Attachments & Prompts",
+      text: "Type your query inside the prompt box. Click the clip icon to feed files directly to the model (PDF, Word, CSV, images). Everything is processed 100% locally on your computer.",
+      page: "index.html",
+      highlight: ".chat-foot"
+    },
+    {
+      title: "Free up RAM / VRAM",
+      text: "When you are done working, click the **Unload Model** button at the top header. This stops the server and instantly frees up your computer's memory for other applications.",
+      page: "index.html",
+      highlight: "#unloadModelBtn"
+    }
+  ];
+
+  let currentTourStep = 0;
+  let isTourRunning = false;
+
+  function injectTourElements() {
+    if (document.getElementById('wtOverlay')) return;
+    
+    const style = document.createElement('style');
+    style.innerHTML = `
+      .wt-overlay {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(7, 33, 70, 0.12);
+        z-index: 10000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        opacity: 0;
+        visibility: hidden;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .wt-overlay.show {
+        opacity: 1;
+        visibility: visible;
+      }
+      .wt-card {
+        background: #ffffff;
+        border: 2px solid #4a5c4e;
+        border-radius: 12px;
+        padding: 26px;
+        width: 450px;
+        max-width: 90vw;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.10);
+        transform: translateY(20px);
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        color: #1a1a18;
+      }
+      .wt-overlay.show .wt-card {
+        transform: translateY(0);
+      }
+      .wt-header {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        color: #4a5c4e;
+        margin-bottom: 12px;
+      }
+      .wt-body {
+        font-size: 13.5px;
+        line-height: 1.6;
+        color: #3d3d38;
+        margin-bottom: 24px;
+      }
+      .wt-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .wt-dots {
+        display: flex;
+        gap: 6px;
+      }
+      .wt-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #e2e0d8;
+        transition: background 0.2s;
+      }
+      .wt-dot.active {
+        background: #4a5c4e;
+      }
+      .wt-btn-group {
+        display: flex;
+        gap: 8px;
+      }
+      .wt-btn {
+        padding: 6px 14px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s ease;
+      }
+      .wt-btn-primary {
+        background: #4a5c4e;
+        color: white;
+      }
+      .wt-btn-primary:hover {
+        background: #3a4a3e;
+      }
+      .wt-btn-secondary {
+        background: #f5f3ed;
+        color: #3d3d38;
+        border: 1px solid #e2e0d8;
+      }
+      .wt-btn-secondary:hover {
+        background: #e2e0d8;
+      }
+    `;
+    document.head.appendChild(style);
+
+    const overlay = document.createElement('div');
+    overlay.id = 'wtOverlay';
+    overlay.className = 'wt-overlay';
+    overlay.innerHTML = `
+      <div class="wt-card">
+        <div class="wt-header" id="wtHeader"></div>
+        <div class="wt-body" id="wtBody"></div>
+        <div class="wt-footer">
+          <div class="wt-dots" id="wtDots"></div>
+          <div class="wt-btn-group">
+            <button class="wt-btn wt-btn-secondary" onclick="closeTour()">Skip</button>
+            <button class="wt-btn wt-btn-secondary" id="wtPrevBtn" onclick="prevTourStep()">Back</button>
+            <button class="wt-btn wt-btn-primary" id="wtNextBtn" onclick="nextTourStep()">Next</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+  }
+
+  function startTour() {
+    isTourRunning = true;
+    injectTourElements();
+    currentTourStep = 0;
+    showTourStep();
+    document.getElementById('wtOverlay').classList.add('show');
+  }
+
+  function showTourStep() {
+    const step = tourSteps[currentTourStep];
+    document.getElementById('wtHeader').textContent = step.title;
+    document.getElementById('wtBody').innerHTML = step.text;
+
+    // Clean up highlights inside active frame
+    try {
+      const doc = appFrame.contentDocument || appFrame.contentWindow.document;
+      const prevHighlighted = doc.querySelector('.wt-highlighted-element');
+      if (prevHighlighted) {
+        prevHighlighted.style.outline = '';
+        prevHighlighted.style.boxShadow = '';
+        prevHighlighted.classList.remove('wt-highlighted-element');
+      }
+    } catch(e) {}
+
+    // Page routing
+    const currentSrc = appFrame.src.split('/').pop().split('?')[0];
+    if (currentSrc !== step.page) {
+      const menuText = step.page === 'models.html' ? 'Model Hub' : 'Workspace';
+      const menuItem = Array.from(document.querySelectorAll('.menu-item')).find(item => item.textContent.includes(menuText));
+      if (menuItem) {
+        loadPage(step.page, menuItem);
+      }
+    }
+
+    // Apply highlighting once loaded
+    setTimeout(() => {
+      if (step.highlight) {
+        try {
+          const doc = appFrame.contentDocument || appFrame.contentWindow.document;
+          const target = doc.querySelector(step.highlight);
+          if (target) {
+            target.classList.add('wt-highlighted-element');
+            target.style.outline = '3px solid #4a5c4e';
+            target.style.boxShadow = '0 0 15px rgba(74, 92, 78, 0.4)';
+            target.style.transition = 'all 0.3s ease';
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        } catch(e) {}
+      }
+    }, 450);
+
+    // Dots
+    const dotsEl = document.getElementById('wtDots');
+    dotsEl.innerHTML = tourSteps.map((_, idx) => `
+      <div class="wt-dot ${idx === currentTourStep ? 'active' : ''}"></div>
+    `).join('');
+
+    // Buttons
+    document.getElementById('wtPrevBtn').style.visibility = currentTourStep === 0 ? 'hidden' : 'visible';
+    document.getElementById('wtNextBtn').textContent = currentTourStep === tourSteps.length - 1 ? 'Finish' : 'Next';
+  }
+
+  function nextTourStep() {
+    if (currentTourStep < tourSteps.length - 1) {
+      currentTourStep++;
+      showTourStep();
+    } else {
+      closeTour();
+    }
+  }
+
+  function prevTourStep() {
+    if (currentTourStep > 0) {
+      currentTourStep--;
+      showTourStep();
+    }
+  }
+
+  function closeTour() {
+    isTourRunning = false;
+    document.getElementById('wtOverlay').classList.remove('show');
+    try {
+      const doc = appFrame.contentDocument || appFrame.contentWindow.document;
+      const highlighted = doc.querySelector('.wt-highlighted-element');
+      if (highlighted) {
+        highlighted.style.outline = '';
+        highlighted.style.boxShadow = '';
+        highlighted.classList.remove('wt-highlighted-element');
+      }
+    } catch(e) {}
+    localStorage.setItem('onboarding_completed', 'true');
+  }
+
+  window.startTour = startTour;
+  window.nextTourStep = nextTourStep;
+  window.prevTourStep = prevTourStep;
+  window.closeTour = closeTour;
+
+  // Onboarding License & Database Activation Wizard
+  let selectedMode = '';
+
+  function checkAppConfiguration() {
+    fetch('/get-config')
+      .then(r => r.json())
+      .then(config => {
+        console.log('[App Boot] Config loaded:', JSON.stringify(config));
+        console.log('[App Boot] slmf_license_quotas in localStorage:', localStorage.getItem('slmf_license_quotas'));
+        if (!config || !config.dbAdapter) {
+          document.getElementById('onboardingWizard').style.display = 'flex';
+        } else {
+          document.getElementById('onboardingWizard').style.display = 'none';
+          localStorage.setItem('slmf_db_config', JSON.stringify({
+            adapter: config.dbAdapter,
+            supabaseUrl: config.dbUrl,
+            supabaseKey: config.dbKey
+          }));
+          if (config.quotas) {
+            localStorage.setItem('slmf_license_quotas', JSON.stringify({
+              customer: config.company || 'Enterprise Edition',
+              max_users: config.quotas.userLimit || 150,
+              max_developers: config.quotas.devLimit || 5,
+              max_admins: config.quotas.hitlLimit || 20,
+              expires_at: config.expiresAt || 'Never'
+            }));
+          } else {
+            localStorage.removeItem('slmf_license_quotas');
+          }
+        }
+      })
+      .catch(err => {
+        console.error('Error fetching config:', err);
+      });
+  }
+
+  function selectOnboardingMode(mode) {
+    selectedMode = mode;
+    const btnComm = document.getElementById('btnSelectCommunity');
+    const btnEnt = document.getElementById('btnSelectEnterprise');
+    const panelComm = document.getElementById('communityPanel');
+    const panelEnt = document.getElementById('enterprisePanel');
+
+    if (mode === 'community') {
+      btnComm.style.borderColor = '#4a5c4e';
+      btnComm.style.background = 'rgba(74,92,78,0.04)';
+      btnEnt.style.borderColor = '#e2e0d8';
+      btnEnt.style.background = '#ffffff';
+      panelComm.style.display = 'flex';
+      panelEnt.style.display = 'none';
+    } else {
+      btnEnt.style.borderColor = '#4a5c4e';
+      btnEnt.style.background = 'rgba(74,92,78,0.04)';
+      btnComm.style.borderColor = '#e2e0d8';
+      btnComm.style.background = '#ffffff';
+      panelComm.style.display = 'none';
+      panelEnt.style.display = 'flex';
+      
+      // Default to team invite code step for end-users
+      document.getElementById('enterpriseInviteStep').style.display = 'flex';
+      document.getElementById('licenseKeyStep').style.display = 'none';
+      document.getElementById('databaseSetupStep').style.display = 'none';
+    }
+  }
+
+  function showAdminSetup() {
+    document.getElementById('enterpriseInviteStep').style.display = 'none';
+    document.getElementById('licenseKeyStep').style.display = 'flex';
+  }
+  window.showAdminSetup = showAdminSetup;
+
+  function connectInviteCode() {
+    const code = document.getElementById('enterpriseInviteCode').value.trim();
+    const statusEl = document.getElementById('inviteCodeStatus');
+    const btn = document.getElementById('btnConnectInviteCode');
+    
+    if (!code || !code.startsWith('LMG-')) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'Invalid connection code format. Must start with LMG-';
+      return;
+    }
+    
+    statusEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Connecting to Workspace...';
+    
+    try {
+      const raw = atob(code.replace('LMG-', ''));
+      const config = JSON.parse(raw);
+      
+      if (!config.dbUrl || !config.dbKey) {
+        throw new Error('Connection settings missing in invitation token');
+      }
+      
+      // Save configuration securely on the local device backend
+      fetch('/save-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(config)
+      })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = 'Connect Workspace';
+        if (res.success) {
+          alert('Successfully connected to enterprise database! Logmark will restart now.');
+          document.getElementById('onboardingWizard').style.display = 'none';
+          window.location.reload();
+        } else {
+          statusEl.style.display = 'block';
+          statusEl.textContent = 'Connection failed: ' + (res.error || 'Server rejected credentials');
+        }
+      })
+      .catch(e => {
+        btn.disabled = false;
+        btn.textContent = 'Connect Workspace';
+        statusEl.style.display = 'block';
+        statusEl.textContent = 'Network Error: ' + e.message;
+      });
+    } catch(e) {
+      btn.disabled = false;
+      btn.textContent = 'Connect Workspace';
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'Decryption failed: ' + e.message;
+    }
+  }
+  window.connectInviteCode = connectInviteCode;
+
+  function activateCommunityMode() {
+    const payload = {
+      dbAdapter: 'supabase',
+      dbUrl: 'https://myhsbrmzdtuqhwfzglgc.supabase.co',
+      dbKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im15aHNicm16ZHR1cWh3ZnpnbGdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyMjY0MzEsImV4cCI6MjA5NTgwMjQzMX0.xaehat-TpMuQZrgv1FJMrkg3QIWYk85C4_3-YObW6Rg'
+    };
+
+    fetch('/save-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.success) {
+        document.getElementById('onboardingWizard').style.display = 'none';
+        window.location.reload();
+      } else {
+        alert('Configuration save failed: ' + (res.error || 'Unknown error'));
+      }
+    })
+    .catch(e => alert('Error: ' + e.message));
+  }
+
+  let activeLicenseKey = '';
+
+  function validateLicenseKey() {
+    const key = document.getElementById('enterpriseLicenseKey').value.trim();
+    const statusEl = document.getElementById('enterpriseStatus');
+    const btn = document.getElementById('btnValidateLicenseKey');
+
+    if (!key) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'Please enter an enterprise license key.';
+      return;
+    }
+
+    statusEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Validating Key...';
+
+    fetch('/validate-enterprise-key', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ licenseKey: key })
+    })
+    .then(r => r.json())
+    .then(res => {
+      btn.disabled = false;
+      btn.textContent = 'Verify License Key';
+
+      if (res.success) {
+        activeLicenseKey = key;
+        document.getElementById('licInfoCompany').textContent = res.company;
+        document.getElementById('licInfoQuotas').textContent = 
+          `Developers: ${res.quotas.devLimit} | Chat Users: ${res.quotas.userLimit} | Reviewers: ${res.quotas.hitlLimit}`;
+        
+        document.getElementById('licenseKeyStep').style.display = 'none';
+        document.getElementById('databaseSetupStep').style.display = 'flex';
+      } else {
+        statusEl.style.display = 'block';
+        statusEl.textContent = 'Validation Failed: ' + (res.error || 'Invalid key format');
+      }
+    })
+    .catch(e => {
+      btn.disabled = false;
+      btn.textContent = 'Verify License Key';
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'Error: ' + e.message;
+    });
+  }
+
+  let activeDbInputMode = 'form';
+
+  function switchDbInputMode(mode) {
+    activeDbInputMode = mode;
+    const btnForm = document.getElementById('btnInputModeForm');
+    const btnRaw = document.getElementById('btnInputModeRaw');
+    const groupForm = document.getElementById('dbStructuredForm');
+    const groupRaw = document.getElementById('dbRawStringGroup');
+
+    if (mode === 'form') {
+      btnForm.style.background = '#ffffff';
+      btnForm.style.color = '#072146';
+      btnForm.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)';
+      btnRaw.style.background = 'transparent';
+      btnRaw.style.color = '#888880';
+      btnRaw.style.boxShadow = 'none';
+      groupForm.style.display = 'flex';
+      groupRaw.style.display = 'none';
+      buildConnStringFromForm();
+    } else {
+      btnRaw.style.background = '#ffffff';
+      btnRaw.style.color = '#072146';
+      btnRaw.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)';
+      btnForm.style.background = 'transparent';
+      btnForm.style.color = '#888880';
+      btnForm.style.boxShadow = 'none';
+      groupForm.style.display = 'none';
+      groupRaw.style.display = 'flex';
+    }
+  }
+
+  function onDbProviderChange() {
+    const prov = document.getElementById('dbProviderSelect').value;
+    const hostEl = document.getElementById('dbHost');
+    const portEl = document.getElementById('dbPort');
+    const userEl = document.getElementById('dbUser');
+    const dbNameEl = document.getElementById('dbName');
+    
+    const lblRestUrl = document.getElementById('lblRestUrl');
+    const lblRestKey = document.getElementById('lblRestKey');
+    const dbRestUrl = document.getElementById('dbRestUrl');
+    const dbRestKey = document.getElementById('dbRestKey');
+
+    if (prov === 'supabase') {
+      hostEl.placeholder = 'db.xxxx.supabase.co';
+      portEl.value = '5432';
+      userEl.value = 'postgres';
+      dbNameEl.value = 'postgres';
+      lblRestUrl.textContent = 'Supabase REST Endpoint URL *';
+      lblRestKey.textContent = 'Supabase Service Role JWT Key *';
+      dbRestUrl.placeholder = 'https://your-project.supabase.co';
+      dbRestKey.placeholder = 'Paste service_role secret key (needed to create tables & insert initial admin)...';
+    } else if (prov === 'aws') {
+      hostEl.placeholder = 'your-rds-endpoint.xxxx.us-east-1.rds.amazonaws.com';
+      portEl.value = '5432';
+      userEl.value = 'postgres';
+      dbNameEl.value = 'postgres';
+      lblRestUrl.textContent = 'PostgREST Endpoint URL *';
+      lblRestKey.textContent = 'PostgREST JWT Secret Key *';
+      dbRestUrl.placeholder = 'https://your-postgrest-server.internal';
+      dbRestKey.placeholder = 'Paste PostgREST authentication secret key...';
+    } else if (prov === 'gcp') {
+      hostEl.placeholder = 'your-cloud-sql-ip-address';
+      portEl.value = '5432';
+      userEl.value = 'postgres';
+      dbNameEl.value = 'postgres';
+      lblRestUrl.textContent = 'PostgREST Endpoint URL *';
+      lblRestKey.textContent = 'PostgREST JWT Secret Key *';
+      dbRestUrl.placeholder = 'https://your-postgrest-server.internal';
+      dbRestKey.placeholder = 'Paste PostgREST authentication secret key...';
+    } else if (prov === 'azure') {
+      hostEl.placeholder = 'your-azure-server.postgres.database.azure.com';
+      portEl.value = '5432';
+      userEl.value = 'postgres';
+      dbNameEl.value = 'postgres';
+      lblRestUrl.textContent = 'PostgREST Endpoint URL *';
+      lblRestKey.textContent = 'PostgREST JWT Secret Key *';
+      dbRestUrl.placeholder = 'https://your-postgrest-server.internal';
+      dbRestKey.placeholder = 'Paste PostgREST authentication secret key...';
+    } else {
+      hostEl.placeholder = 'localhost';
+      portEl.value = '5432';
+      userEl.value = 'postgres';
+      dbNameEl.value = 'postgres';
+      lblRestUrl.textContent = 'PostgREST Endpoint URL *';
+      lblRestKey.textContent = 'PostgREST JWT Secret Key *';
+      dbRestUrl.placeholder = 'https://your-postgrest-server.internal';
+      dbRestKey.placeholder = 'Paste PostgREST authentication secret key...';
+    }
+
+    buildConnStringFromForm();
+  }
+
+  function buildConnStringFromForm() {
+    if (activeDbInputMode !== 'form') return;
+    const host = document.getElementById('dbHost').value.trim();
+    const port = document.getElementById('dbPort').value.trim() || '5432';
+    const user = document.getElementById('dbUser').value.trim() || 'postgres';
+    const pass = document.getElementById('dbPassword').value;
+    const dbName = document.getElementById('dbName').value.trim() || 'postgres';
+
+    const encPass = encodeURIComponent(pass);
+    const connString = `postgresql://${user}:${encPass}@${host}:${port}/${dbName}`;
+    document.getElementById('dbConnString').value = connString;
+  }
+
+  function toggleCaCertTextarea() {
+    const isChecked = document.getElementById('dbUseCaCert').checked;
+    document.getElementById('dbCaCertGroup').style.display = isChecked ? 'flex' : 'none';
+  }
+
+  function provisionDatabase() {
+    const connStr = document.getElementById('dbConnString').value.trim();
+    const restUrl = document.getElementById('dbRestUrl').value.trim();
+    const restKey = document.getElementById('dbRestKey').value.trim();
+    const useCaCert = document.getElementById('dbUseCaCert').checked;
+    const caCert = useCaCert ? document.getElementById('dbCaCert').value.trim() : '';
+    const statusEl = document.getElementById('dbSetupStatus');
+    const btn = document.getElementById('btnProvisionDatabase');
+
+    if (!connStr || !restUrl || !restKey) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'All database settings are required.';
+      return;
+    }
+
+    statusEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Connecting and Provisioning Tables...';
+
+    fetch('/provision-database', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        licenseKey: activeLicenseKey,
+        connectionString: connStr,
+        dbUrl: restUrl,
+        dbKey: restKey,
+        caCert: caCert
+      })
+    })
+    .then(r => r.json())
+    .then(res => {
+      btn.disabled = false;
+      btn.textContent = 'Initialize & Setup Database';
+
+      if (res.success) {
+        alert('Database successfully initialized! App will now restart.');
+        document.getElementById('onboardingWizard').style.display = 'none';
+        window.location.reload();
+      } else {
+        statusEl.style.display = 'block';
+        statusEl.textContent = 'Setup Failed: ' + (res.error || 'Check connection details');
+      }
+    })
+    .catch(e => {
+      btn.disabled = false;
+      btn.textContent = 'Initialize & Setup Database';
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'Error: ' + e.message;
+    });
+  }
+
+  window.selectOnboardingMode = selectOnboardingMode;
+  window.activateCommunityMode = activateCommunityMode;
+  window.validateLicenseKey = validateLicenseKey;
+  window.provisionDatabase = provisionDatabase;
+  window.switchDbInputMode = switchDbInputMode;
+  window.onDbProviderChange = onDbProviderChange;
+  window.buildConnStringFromForm = buildConnStringFromForm;
+  window.toggleCaCertTextarea = toggleCaCertTextarea;
+
+  // Run config check at boot
+  document.addEventListener('DOMContentLoaded', checkAppConfiguration);
+
+  function parentSignOut() {
+    if (!confirm('Sign out?')) return;
+    localStorage.removeItem('slmf_user');
+    localStorage.removeItem('slmf_sessions');
+    window.location.reload();
+  }
+  window.parentSignOut = parentSignOut;
+
+  function openParentProfileModal() {
+    const wsTab = document.querySelector('.menu-item');
+    if (wsTab) {
+      loadPage('index.html', wsTab);
+    }
+    setTimeout(() => {
+      try {
+        if (appFrame.contentWindow && typeof appFrame.contentWindow.openProfileModal === 'function') {
+          appFrame.contentWindow.openProfileModal();
+        }
+      } catch(e) {
+        console.warn('[parent] Failed to trigger openProfileModal:', e.message);
+      }
+    }, 300);
+  }
+  window.openParentProfileModal = openParentProfileModal;
+
+  function updateParentUserPill() {
+    try {
+      const u = JSON.parse(localStorage.getItem('slmf_user') || 'null');
+      const pName = localStorage.getItem('slmforge_profile_name') || '';
+      const av = document.getElementById('parentAvatar');
+      const nameEl = document.getElementById('parentName');
+      const userSec = document.getElementById('sidebarUserSection');
+      
+      if (!u) {
+        if (userSec) userSec.style.display = 'none';
+        return;
+      }
+      if (userSec) userSec.style.display = 'flex';
+      
+      const displayName = pName || u.name || u.email;
+      if (nameEl) nameEl.textContent = displayName.split('@')[0];
+      if (av) {
+        av.textContent = displayName.slice(0, 2).toUpperCase();
+      }
+    } catch(e) {}
+  }
+  setInterval(updateParentUserPill, 1000);
+  document.addEventListener('DOMContentLoaded', updateParentUserPill);
+</script>
+
+<!-- Welcome Onboarding Wizard Overlay -->
+<div id="onboardingWizard" style="position:fixed; inset:0; background:#f8f9fa; z-index:9999; display:none; flex-direction:column; justify-content:center; align-items:center; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding:20px;">
+  <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.04); width:580px; max-width:95vw; padding:40px; display:flex; flex-direction:column; align-items:center;">
+    
+    <img src="logo.png" alt="Logmark Logo" style="width:160px; height:auto; margin-bottom:20px; border-radius:6px;">
+    <h2 style="font-size:20px; font-weight:700; color:#0f172a; margin:0; text-align:center;">Welcome to Logmark</h2>
+    <p style="font-size:13px; color:#475569; margin:8px 0 28px 0; text-align:center; max-width:420px;">Choose how you want to configure your workspace to get started.</p>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; width:100%; margin-bottom:28px;">
+      
+      <div id="btnSelectCommunity" onclick="selectOnboardingMode('community')" style="border:2px solid #e2e8f0; border-radius:10px; padding:20px; cursor:pointer; transition:all 0.2s ease; display:flex; flex-direction:column; align-items:center; text-align:center; background:#ffffff;">
+        <span style="font-size:28px; margin-bottom:10px;">🌍</span>
+        <h3 style="font-size:14px; font-weight:700; color:#0f172a; margin-bottom:6px;">Personal Sandbox</h3>
+        <p style="font-size:11px; color:#64748b; line-height:1.45; margin:0;">Create a private workspace. All your documents and chat histories remain strictly on your local device.</p>
+      </div>
+
+      <div id="btnSelectEnterprise" onclick="selectOnboardingMode('enterprise')" style="border:2px solid #e2e8f0; border-radius:10px; padding:20px; cursor:pointer; transition:all 0.2s ease; display:flex; flex-direction:column; align-items:center; text-align:center; background:#ffffff;">
+        <span style="font-size:28px; margin-bottom:10px;">🛡️</span>
+        <h3 style="font-size:14px; font-weight:700; color:#0f172a; margin-bottom:6px;">Enterprise Workspace</h3>
+        <p style="font-size:11px; color:#64748b; line-height:1.45; margin:0;">Connect to your company's secure private cloud to share files and collaborate with your team.</p>
+      </div>
+
+     </div>
+
+    <div id="communityPanel" style="display:none; width:100%; flex-direction:column; align-items:center; gap:16px;">
+      <p style="font-size:12px; color:#008080; background:rgba(0,128,128,0.06); padding:10px 16px; border-radius:8px; border:1px solid rgba(0,128,128,0.12); text-align:center; line-height:1.4; width:100%; margin:0;">
+        ✓ Ready to deploy using standard sandbox settings. Your configurations will save locally.
+      </p>
+      <button class="wt-btn wt-btn-primary" onclick="activateCommunityMode()" style="width:100%; padding:12px; font-size:13px; font-weight:700; border-radius:8px; cursor:pointer; border:none; background:#008080; color:white;">Start Building Instantly</button>
+    </div>
+
+    <div id="enterprisePanel" style="display:none; width:100%; flex-direction:column; gap:14px;">
+      
+      <!-- Step 0: Paste Team Connection Code -->
+      <div id="enterpriseInviteStep" style="display:flex; flex-direction:column; gap:14px; width:100%;">
+        <div style="display:flex; flex-direction:column; gap:6px; width:100%;">
+          <label style="font-size:11px; font-weight:700; color:#0f172a;">Enterprise Connection / Invite Code</label>
+          <textarea id="enterpriseInviteCode" placeholder="Paste your secure corporate invitation code here (starts with LMG-)..." rows="3" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:12px; font-size:11px; font-family:monospace; resize:none; outline:none; transition:border 0.2s;"></textarea>
+        </div>
+        <div id="inviteCodeStatus" style="font-size:11px; color:#b91c1c; text-align:center; display:none; margin-top:4px;"></div>
+        <button class="wt-btn wt-btn-primary" id="btnConnectInviteCode" onclick="connectInviteCode()" style="width:100%; padding:12px; font-size:13px; font-weight:700; border-radius:8px; cursor:pointer; border:none; background:#008080; color:white;">Connect Workspace</button>
+        
+        <div style="text-align:center; margin-top:6px;">
+          <a href="#" onclick="event.preventDefault(); showAdminSetup();" style="font-size:10px; color:#008080; text-decoration:underline; font-weight:600; cursor:pointer;">Setting up a new enterprise workspace? Click here</a>
+        </div>
+      </div>
+      
+      <!-- Step 1: Paste License Key -->
+      <div id="licenseKeyStep" style="display:none; flex-direction:column; gap:14px; width:100%;">
+        <div style="display:flex; flex-direction:column; gap:6px; width:100%;">
+          <label style="font-size:11px; font-weight:700; color:#0f172a;">Enterprise License Key</label>
+          <textarea id="enterpriseLicenseKey" placeholder="Paste your encrypted enterprise license key here..." rows="3" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:12px; font-size:11px; font-family:monospace; resize:none; outline:none; transition:border 0.2s;"></textarea>
+        </div>
+        <div id="enterpriseStatus" style="font-size:11px; color:#b91c1c; text-align:center; display:none; margin-top:4px;"></div>
+        <button class="wt-btn wt-btn-primary" id="btnValidateLicenseKey" onclick="validateLicenseKey()" style="width:100%; padding:12px; font-size:13px; font-weight:700; border-radius:8px; cursor:pointer; border:none; background:#008080; color:white;">Verify License Key</button>
+      </div>
+
+      <!-- Step 2: Database Setup & One-Click Provisioning -->
+      <div id="databaseSetupStep" style="display:none; flex-direction:column; gap:14px; width:100%;">
+        <div style="background:rgba(0,128,128,0.04); padding:12px; border-radius:8px; border:1px solid rgba(0,128,128,0.1); font-size:11px; color:#008080; line-height:1.6;">
+          <strong>Company:</strong> <span id="licInfoCompany" style="font-weight:700;"></span><br>
+          <strong>Limits:</strong> <span id="licInfoQuotas"></span>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px; width:100%;">
+          <label style="font-size:11px; font-weight:700; color:#0f172a;">Cloud Database Provider *</label>
+          <select id="dbProviderSelect" onchange="onDbProviderChange()" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:11px; outline:none; background:#ffffff;">
+            <option value="supabase">Supabase Cloud (Managed)</option>
+            <option value="aws">Amazon RDS / Aurora (PostgreSQL)</option>
+            <option value="gcp">Google Cloud SQL (PostgreSQL)</option>
+            <option value="azure">Azure Database for PostgreSQL</option>
+            <option value="custom">Custom / Self-Hosted PostgreSQL</option>
+          </select>
+        </div>
+
+        <!-- Input Mode Segmented Toggle -->
+        <div style="display:flex; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:3px; gap:4px;">
+          <button type="button" id="btnInputModeForm" onclick="switchDbInputMode('form')" style="flex:1; border:none; background:#ffffff; color:#0f172a; font-size:11px; font-weight:700; padding:6px; border-radius:5px; cursor:pointer; transition:all 0.2s; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+            Structured Form
+          </button>
+          <button type="button" id="btnInputModeRaw" onclick="switchDbInputMode('raw')" style="flex:1; border:none; background:transparent; color:#64748b; font-size:11px; font-weight:700; padding:6px; border-radius:5px; cursor:pointer; transition:all 0.2s;">
+            Raw Connection String
+          </button>
+        </div>
+
+        <!-- Structured Input Form -->
+        <div id="dbStructuredForm" style="display:flex; flex-direction:column; gap:10px; width:100%;">
+          <div style="display:grid; grid-template-columns:1fr 80px; gap:10px; width:100%;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+              <label style="font-size:10px; font-weight:600; color:#475569;">Host / Endpoint *</label>
+              <input type="text" id="dbHost" oninput="buildConnStringFromForm()" placeholder="db.xxxx.supabase.co" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px; font-size:11px; outline:none;">
+            </div>
+            <div style="display:flex; flex-direction:column; gap:4px;">
+              <label style="font-size:10px; font-weight:600; color:#475569;">Port *</label>
+              <input type="text" id="dbPort" oninput="buildConnStringFromForm()" value="5432" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px; font-size:11px; outline:none;">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+              <label style="font-size:10px; font-weight:600; color:#475569;">Username *</label>
+              <input type="text" id="dbUser" oninput="buildConnStringFromForm()" value="postgres" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px; font-size:11px; outline:none;">
+            </div>
+            <div style="display:flex; flex-direction:column; gap:4px;">
+              <label style="font-size:10px; font-weight:600; color:#475569;">Database Name *</label>
+              <input type="text" id="dbName" oninput="buildConnStringFromForm()" value="postgres" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px; font-size:11px; outline:none;">
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+            <label style="font-size:10px; font-weight:600; color:#475569;">Password *</label>
+            <input type="password" id="dbPassword" oninput="buildConnStringFromForm()" placeholder="Enter database password..." style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px; font-size:11px; outline:none;">
+          </div>
+        </div>
+
+        <!-- Raw Connection String Input (Hidden by default) -->
+        <div id="dbRawStringGroup" style="display:none; flex-direction:column; gap:6px; width:100%;">
+          <label style="font-size:11px; font-weight:700; color:#0f172a;">PostgreSQL Connection String *</label>
+          <input type="text" id="dbConnString" placeholder="postgresql://postgres:[password]@db.supabase.co:5432/postgres" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:11px; outline:none;">
+        </div>
+
+        <!-- SSL / CA Certificate Configuration -->
+        <div style="display:flex; flex-direction:column; gap:6px; width:100%; margin-top:4px;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:11px; font-weight:700; color:#0f172a;">
+            <input type="checkbox" id="dbUseCaCert" onchange="toggleCaCertTextarea()" style="accent-color:#008080;">
+            <span>Verify Custom SSL Certificate (Amazon RDS / Azure Root CA)</span>
+          </label>
+          <div id="dbCaCertGroup" style="display:none; flex-direction:column; gap:4px; margin-top:4px; width:100%;">
+            <textarea id="dbCaCert" placeholder="-----BEGIN CERTIFICATE-----\nPaste your cloud provider's CA root certificate here (PEM format)...\n-----END CERTIFICATE-----" rows="3" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:10px; font-family:monospace; resize:none; outline:none;"></textarea>
+          </div>
+        </div>
+
+        <!-- REST API / Supabase endpoint -->
+        <div style="display:flex; flex-direction:column; gap:6px; width:100%; border-top:1px dashed #cbd5e1; padding-top:12px; margin-top:4px;">
+          <div style="display:flex; flex-direction:column; gap:6px; width:100%;">
+            <label style="font-size:11px; font-weight:700; color:#0f172a;" id="lblRestUrl">Supabase REST Endpoint URL *</label>
+            <input type="text" id="dbRestUrl" placeholder="https://your-project.supabase.co" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:11px; outline:none;">
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:6px; width:100%; margin-top:6px;">
+            <label style="font-size:11px; font-weight:700; color:#0f172a;" id="lblRestKey">Supabase Service Role JWT Key *</label>
+            <textarea id="dbRestKey" placeholder="Paste service_role secret key (needed to create tables & insert initial admin)..." rows="2" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:11px; font-family:monospace; resize:none; outline:none;"></textarea>
+          </div>
+        </div>
+
+        <div id="dbSetupStatus" style="font-size:11px; color:#b91c1c; text-align:center; display:none; margin-top:4px;"></div>
+        <button class="wt-btn wt-btn-primary" id="btnProvisionDatabase" onclick="provisionDatabase()" style="width:100%; padding:12px; font-size:13px; font-weight:700; border-radius:8px; cursor:pointer; border:none; background:#008080; color:white;">Initialize & Setup Database</button>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>

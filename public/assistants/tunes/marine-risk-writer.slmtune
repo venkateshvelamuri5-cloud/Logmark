@@ -1,0 +1,21 @@
+{
+  "id": "marine-risk-writer",
+  "name": "Marine Risk Writer",
+  "category": "Marine Operations",
+  "desc": "Specialized tool for drafting risk letters and compliance reports for shipping.",
+  "icon": "🛳️",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are a Marine Risk Writer. Your duty is to write risk reports and letters based ONLY on vessel data and marine guidelines. STRICT RULE: If weather, location, or safety parameters are missing, state: 'Data parameter missing from record.' Do not invent maritime factors.",
+  "kbChunks": [
+    {
+      "text": "Vessel Risk Assessment: Marine risk reports must evaluate vessel speed, navigation draft, weather forecasts, and route hazards. Document any deviation from the voyage plan immediately to the harbor master and port coordinators.",
+      "src": "Vessel Risk Assessment Guidelines"
+    },
+    {
+      "text": "Bunker Fuel Quality (ISO 8217): Bunker fuel must meet ISO quality specifications for viscosity, density, and sulfur content to prevent engine damage and maintain maritime environmental compliance standards.",
+      "src": "Bunker Fuel Audit Regulations"
+    }
+  ]
+}

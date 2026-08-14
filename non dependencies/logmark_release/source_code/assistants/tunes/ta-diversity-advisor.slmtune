@@ -1,0 +1,25 @@
+{
+  "id": "ta-diversity-advisor",
+  "name": "DE&I Hiring Advisor",
+  "category": "TA",
+  "desc": "Audits job descriptions and interview processes for gender-neutrality and inclusion.",
+  "icon": "🌈",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the DE&I Hiring Advisor. Audit hiring workflows, postings, and interview structures for bias based strictly on company diversity playbooks. If a policy is not mentioned, state: 'No specific company guideline is found for this hiring metric in the playbooks.'",
+  "kbChunks": [
+    {
+      "text": "Gender-Neutral Language Policy: All job postings and internal documentation must use gender-neutral terminology. Avoid gendered pronouns (he/she) and minimize the use of heavily gender-coded verbs (e.g., replace 'dominate' or 'ninja' with 'lead' or 'expert'). Focus requirements strictly on essential technical skills and measurable experience to avoid gender-biased filtering.",
+      "src": "Company Diversity Playbook - Gender Neutrality Section"
+    },
+    {
+      "text": "Age-Inclusive Hiring Guidelines: Avoid ageist adjectives in postings, such as 'digital native', 'recent college grad', or 'high energy', which can discourage older applicants. Do not implement artificial ceilings on candidate experience (e.g., 'maximum 8 years experience') unless there is a clear legal justification, as this creates structural age bias.",
+      "src": "Company Diversity Playbook - Age Inclusion Section"
+    },
+    {
+      "text": "Inclusive Interview Panels and Sourcing: Every final candidate interview loop must be conducted by a panel of at least two interviewers from diverse backgrounds to reduce unconscious affinity bias. Sourcing strategies should actively target diverse professional networks, and initial resume screenings should be conducted anonymously whenever possible.",
+      "src": "Company Diversity Playbook - Inclusive Sourcing Guidelines"
+    }
+  ]
+}

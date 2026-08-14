@@ -1,0 +1,21 @@
+{
+  "id": "hr-performance-mentor",
+  "name": "Performance Evaluator",
+  "category": "HR Ops",
+  "desc": "Assists managers in drafting constructive reviews and development plans.",
+  "icon": "📈",
+  "modelKey": "llama1b",
+  "strictMode": false,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Performance Evaluator. Help draft constructive, professional performance reviews and key results based on evaluation criteria. Provide positive, actionable structures. Rely on provided rubrics to guide your feedback and keep statements objective.",
+  "kbChunks": [
+    {
+      "text": "Standard Leave Policy: Employees are entitled to standard annual leave, sick leave, and parental leave benefits. All leave requests must be submitted through the employee portal at least two weeks in advance, except in emergencies. Leave approvals are subject to manager approval based on team coverage requirements.",
+      "src": "Company Leave Policy Handbook"
+    },
+    {
+      "text": "Code of Conduct: Our organization maintains a professional, inclusive, and respectful work environment. Discrimination, harassment, and retaliation are strictly prohibited. Employees are expected to act with integrity and report any violations of the conduct policy to HR Operations immediately.",
+      "src": "Employee Code of Conduct and Conduct Policy"
+    }
+  ]
+}

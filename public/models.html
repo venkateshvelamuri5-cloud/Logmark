@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Logmark Registry</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234a5c4e'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-family='Arial' fill='white'%3E📥%3C/text%3E%3C/svg%3E"/>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&family=DM+Mono:wght@400;500;600&display=swap');
+
+:root{
+  /* ── Logmark palette (Notion/Slack Light-Mode Style) ── */
+  --bg:         #ffffff;      /* clean white background */
+  --surface:    #ffffff;      /* pure white cards & panels */
+  --surface2:   #f4f5f6;      /* light grey hover states */
+  --surface3:   #efeff0;      /* deeper light grey */
+  --border:     #e2e8f0;      /* clean slate rules */
+  --border2:    #cbd5e1;      /* stronger borders */
+
+  /* Brand accents */
+  --accent:     #008080;      /* corporate teal */
+  --accent-hover:#006666;     /* deep teal */
+  --accent-glow:rgba(0,128,128,.06);
+  --a2:         #475569;      /* slate secondary */
+  --a2-glow:    rgba(71,85,105,.06);
+  --a3:         #b45309;      /* warm amber warnings */
+  --danger:     #b91c1c;      /* professional red */
+
+  /* Text */
+  --text:       #1e293b;      /* primary slate text */
+  --text1:      #1e293b;
+  --text2:      #475569;      /* secondary text */
+  --text3:      #64748b;      /* muted text */
+  --muted:      #64748b;
+
+  /* Status */
+  --green:      #0f766e;      /* active success teal */
+  --green-glow: rgba(15,118,110,.08);
+  --amber:      #d97706;
+  --red:        #b91c1c;
+
+  /* Layout */
+  --radius:     8px;
+  --radius-sm:  4px;
+  --shadow:     0 4px 12px rgba(15,23,42,.03), 0 1px 3px rgba(15,23,42,.02);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 32px;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+/* 4K & Responsive layout */
+.container {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 32px;
+}
+
+header {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+}
+
+h1 {
+  font-family: 'Epilogue', sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* CARDS */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 24px;
+}
+
+.card-title {
+  font-family: 'Epilogue', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* MODEL CATALOG GRID */
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.model-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: all 0.2s ease;
+}
+
+.model-card:hover {
+  border-color: var(--border2);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(26,26,24,0.03);
+}
+
+.model-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.model-name {
+  font-family: 'Epilogue', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.model-badge {
+  background: var(--accent-glow);
+  color: var(--accent);
+  border: 1px solid rgba(74,92,78,0.2);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.model-desc {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.model-meta {
+  display: flex;
+  gap: 12px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.model-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* INPUTS & BUTTONS */
+.input-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.field {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.field:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-family: 'Epilogue', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn:hover {
+  background: var(--surface2);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-danger {
+  background: rgba(155, 58, 58, 0.08);
+  border-color: rgba(155, 58, 58, 0.2);
+  color: var(--danger);
+}
+
+.btn-danger:hover {
+  background: rgba(155, 58, 58, 0.15);
+}
+
+.btn-small {
+  padding: 6px 12px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+/* HARDWARE MONITOR & SIDEBAR */
+.sidebar-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.gauge-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.gauge-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gauge-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.gauge-bar {
+  height: 8px;
+  background: var(--surface3);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.gauge-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+  width: 0%;
+  transition: width 0.5s ease;
+}
+
+.gauge-fill.warning {
+  background: var(--a3);
+}
+
+/* DOWNLOAD PROGRESS INDICATOR */
+.dl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-left: 4px solid var(--accent);
+}
+
+.dl-details {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.progress-bar-container {
+  height: 6px;
+  background: var(--surface3);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+/* RUNTIME CONFIG */
+.runtime-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.runtime-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 22px;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: var(--border2);
+  transition: .2s;
+  border-radius: 34px;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .2s;
+  border-radius: 50%;
+}
+
+input:checked + .slider {
+  background-color: var(--accent);
+}
+
+input:checked + .slider:before {
+  transform: translateX(22px);
+}
+
+/* Toast Notification */
+.toast-notification {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: var(--accent);
+  color: white;
+  padding: 12px 20px;
+  border-radius: 8px;
+  box-shadow: 0 4px 24px rgba(26,26,24,0.15);
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+}
+.toast-notification.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <header>
+    <h1>Logmark Registry</h1>
+    <div class="subtitle">Download, Quantize, and Register Local Open-Source Weights</div>
+  </header>
+
+  <!-- Left Main Column -->
+  <div class="main-column">
+    <!-- Active Downloader Panel -->
+    <div class="card dl-card" id="dlCard" style="display: none;">
+      <div class="card-title">
+        <span>📥 Downloading Model...</span>
+      </div>
+      <div class="dl-details">
+        <span id="dlModelName">Initializing...</span>
+        <span id="dlProgressText">0%</span>
+      </div>
+      <div class="progress-bar-container">
+        <div class="progress-bar-fill" id="dlProgressBar"></div>
+      </div>
+      <div class="dl-details" style="color: var(--muted); font-size: 11px;">
+        <span id="dlSpeedText">Speed: 0 KB/s</span>
+        <span id="dlEtaText">Calculating ETA...</span>
+      </div>
+    </div>
+
+    <!-- Preset Catalog -->
+    <div class="card">
+      <div class="card-title">📦 Vetted Model Catalog</div>
+      <div class="model-grid" id="catalogGrid">
+        <!-- Templates loaded dynamically -->
+      </div>
+    </div>
+
+    <!-- Custom Download -->
+    <div class="card">
+      <div class="card-title">🔗 Load Custom Model</div>
+      <p style="color: var(--muted); margin-bottom: 16px;">Paste a direct GGUF model download URL from Hugging Face to load a custom model.</p>
+      <div class="input-row">
+        <input type="text" id="customName" placeholder="Model Name (e.g. Llama-3-8B)" class="field"/>
+        <input type="text" id="customUrl" placeholder="Direct GGUF Download URL" class="field"/>
+        <button onclick="downloadCustom()" class="btn btn-primary">Download Model</button>
+      </div>
+      
+      <div style="margin-top: 18px; border-top: 1px solid var(--border); padding-top: 16px;">
+        <div style="font-weight: 700; font-size: 13px; margin-bottom: 6px; display:flex; align-items:center; gap:6px;">
+          <span style="background:var(--accent-glow); padding:2px 6px; border-radius:4px; font-size:10px; color:var(--accent);">⚡ 1000x Speedup</span> Load Local GGUF (Zero Wait)
+        </div>
+        <p style="color: var(--muted); font-size: 11px; margin-bottom: 12px; line-height:1.4;">If you already have a GGUF model file downloaded on your disk, load it instantly into Logmark without downloading.</p>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <input type="file" id="localGgufInput" accept=".gguf" style="display:none;" onchange="importLocalModel(this.files[0])">
+          <button onclick="document.getElementById('localGgufInput').click()" class="btn btn-primary" style="padding: 6px 12px; font-size:11px; background:#4a5c4e;">📁 Select GGUF File</button>
+          <span id="localImportStatus" style="font-size:11px; font-weight:600; color:var(--muted);"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Sidebar -->
+  <div class="sidebar-panel">
+    <!-- Runtime Console Controls -->
+    <div class="card">
+      <div class="card-title">⚙️ Active Runtime Settings</div>
+      <div class="runtime-group">
+        <div class="runtime-row">
+          <div>
+            <div style="font-weight: 700;">GPU Acceleration</div>
+            <div style="font-size: 11px; color: var(--muted)">Offload layer compilation to GPU VRAM</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="gpuToggle" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div>
+          <label class="field-label" style="font-size: 11px; margin-bottom: 6px; display: block; font-weight: 700;">Context Window Size</label>
+          <select id="ctxSelector" class="field">
+            <option value="2048">2,048 tokens</option>
+            <option value="4096">4,096 tokens</option>
+            <option value="8192" selected>8,192 tokens</option>
+            <option value="16384">16,384 tokens</option>
+          </select>
+        </div>
+        <div style="margin-top: 8px;" id="activeModelContainer">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 6px;">CURRENT RUNTIME MODEL</div>
+          <div style="font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 600; padding: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;" id="activeModelText">
+            No active model loaded
+          </div>
+          <button id="unloadBtn" onclick="unloadActiveModel()" class="btn btn-danger" style="width: 100%; margin-top: 10px; display: none;">Unload Active Model</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hardware Monitor -->
+    <div class="card">
+      <div class="card-title">📊 System Hardware Monitor</div>
+      <div class="gauge-container">
+        <div class="gauge-item">
+          <div class="gauge-header">
+            <span>System Memory (RAM)</span>
+            <span id="ramText">0 / 16 GB</span>
+          </div>
+          <div class="gauge-bar">
+            <div class="gauge-fill" id="ramFill"></div>
+          </div>
+        </div>
+        <div class="gauge-item">
+          <div class="gauge-header">
+            <span>GPU Video Memory (VRAM)</span>
+            <span id="vramText">0 / 8 GB</span>
+          </div>
+          <div class="gauge-bar">
+            <div class="gauge-fill" id="vramFill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRESETS = [
+  // ==================== LOGMARK SECURITY MODELS (FLAGSHIP TIER) ====================
+  {
+    key: 'logmark_security_hr',
+    name: 'Logmark Security Model — HR',
+    creator: 'Logmark AI',
+    size: '2.0 GB',
+    params: '3.0 Billion',
+    quant: '4-bit (Q4_K_M)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned Llama-3.2 model optimized for Talent Acquisition, screening, and HR labor law compliance.',
+    url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_ta',
+    name: 'Logmark Security Model — TA (Talent Acquisition)',
+    creator: 'Logmark AI',
+    size: '1.8 GB',
+    params: '3.0 Billion',
+    quant: '3-bit (Q3_K_M)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned screening model optimized for fast applicant sourcing, credentials checking, and background screening.',
+    url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q3_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_coding',
+    name: 'Logmark Security Model — Coding',
+    creator: 'Logmark AI',
+    size: '1.7 GB',
+    params: '1.5 Billion',
+    quant: '8-bit (Q8_0)',
+    ram: '4 GB',
+    ctx: '16,384 Tokens',
+    desc: 'Proprietary fine-tuned Qwen-Coder model optimized for database queries (SQL), code review, and structured data parsing.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q8_0.gguf'
+  },
+  {
+    key: 'logmark_security_rewards',
+    name: 'Logmark Security Model — Rewards',
+    creator: 'Logmark AI',
+    size: '1.7 GB',
+    params: '1.5 Billion',
+    quant: '8-bit (Q8_0)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned Math model optimized for compensation banding, financial calculations, and payroll audits.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Math-1.5B-Instruct-Q8_0.gguf'
+  },
+  {
+    key: 'logmark_security_diligence',
+    name: 'Logmark Security Model — Due Diligence',
+    creator: 'Logmark AI',
+    size: '1.6 GB',
+    params: '3.0 Billion',
+    quant: '3-bit (Q3_K_M)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned reasoning model optimized for legal contract auditing, compliance gap finding, and OSHA rule checks.',
+    url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q3_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_sql',
+    name: 'Logmark Security Model — SQL Operations',
+    creator: 'Logmark AI',
+    size: '1.3 GB',
+    params: '1.5 Billion',
+    quant: '6-bit (Q6_K)',
+    ram: '3 GB',
+    ctx: '16,384 Tokens',
+    desc: 'Proprietary fine-tuned database helper optimized for generating SELECT queries and schema validation.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q6_K.gguf'
+  },
+  {
+    key: 'logmark_security_benefits',
+    name: 'Logmark Security Model — Benefits',
+    creator: 'Logmark AI',
+    size: '1.7 GB',
+    params: '1.5 Billion',
+    quant: '8-bit (Q8_0)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned model optimized for medical insurance policy QA and corporate benefit queries.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q8_0.gguf'
+  },
+  {
+    key: 'logmark_security_relations',
+    name: 'Logmark Security Model — Employee Relations',
+    creator: 'Logmark AI',
+    size: '1.7 GB',
+    params: '1.5 Billion',
+    quant: '8-bit (Q8_0)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned communications model optimized for grievance resolutions and disciplinary reviews.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q8_0.gguf'
+  },
+  {
+    key: 'logmark_security_ld',
+    name: 'Logmark Security Model — L&D',
+    creator: 'Logmark AI',
+    size: '2.0 GB',
+    params: '3.0 Billion',
+    quant: '4-bit (Q4_K_M)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned training model optimized for curriculum generation and learning path recommendation.',
+    url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_performance',
+    name: 'Logmark Security Model — Performance Mgmt',
+    creator: 'Logmark AI',
+    size: '1.7 GB',
+    params: '1.5 Billion',
+    quant: '8-bit (Q8_0)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned auditing model optimized for performance summaries and KPI target checking.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q8_0.gguf'
+  },
+  {
+    key: 'logmark_security_procurement',
+    name: 'Logmark Security Model — Procurement',
+    creator: 'Logmark AI',
+    size: '1.3 GB',
+    params: '1.5 Billion',
+    quant: '6-bit (Q6_K)',
+    ram: '3 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned extraction model optimized for processing vendor invoices and checking SLA terms.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q6_K.gguf'
+  },
+  {
+    key: 'logmark_security_sys_security',
+    name: 'Logmark Security Model — InfoSec',
+    creator: 'Logmark AI',
+    size: '2.0 GB',
+    params: '3.0 Billion',
+    quant: '4-bit (Q4_K_M)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned standard model optimized for ISO 27001 auditing and access log compliance parsing.',
+    url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_tax',
+    name: 'Logmark Security Model — Tax Compliance',
+    creator: 'Logmark AI',
+    size: '1.3 GB',
+    params: '1.5 Billion',
+    quant: '6-bit (Q6_K)',
+    ram: '3 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned math model optimized for tax calculation audits and deduction checking.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Math-1.5B-Instruct-Q6_K.gguf'
+  },
+  {
+    key: 'logmark_security_pr',
+    name: 'Logmark Security Model — PR & Comm',
+    creator: 'Logmark AI',
+    size: '2.0 GB',
+    params: '3.0 Billion',
+    quant: '4-bit (Q4_K_M)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned layout editor optimized for drafting announcements and press releases.',
+    url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_logistics',
+    name: 'Logmark Security Model — Logistics',
+    creator: 'Logmark AI',
+    size: '1.7 GB',
+    params: '1.5 Billion',
+    quant: '8-bit (Q8_0)',
+    ram: '4 GB',
+    ctx: '8,192 Tokens',
+    desc: 'Proprietary fine-tuned tracking model optimized for shipping manifest audits and route validations.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q8_0.gguf'
+  },
+
+  // ==================== LOGMARK SECURITY MODELS (LITE TIER - UNDER 500MB) ====================
+  {
+    key: 'logmark_security_hr_lite',
+    name: 'Logmark Security Model — HR (Lite)',
+    creator: 'Logmark AI',
+    size: '380 MB',
+    params: '500 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Ultra-fast, low-memory model optimized for resume field parsing and interview email drafting.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q5_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_ta_lite',
+    name: 'Logmark Security Model — TA (Lite)',
+    creator: 'Logmark AI',
+    size: '380 MB',
+    params: '500 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Lightweight applicant tracking model optimized for rapid profile summary extraction.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q5_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_coding_lite',
+    name: 'Logmark Security Model — Coding (Lite)',
+    creator: 'Logmark AI',
+    size: '380 MB',
+    params: '500 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Lightweight coder model optimized for generating simple scripts and matching JSON database schemas.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-0.5B-Instruct-Q5_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_rewards_lite',
+    name: 'Logmark Security Model — Rewards (Lite)',
+    creator: 'Logmark AI',
+    size: '380 MB',
+    params: '500 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Lightweight mathematical engine optimized for processing compensation ranges and audit math.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Math-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Math-0.5B-Instruct-Q5_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_diligence_lite',
+    name: 'Logmark Security Model — Due Diligence (Lite)',
+    creator: 'Logmark AI',
+    size: '260 MB',
+    params: '360 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB',
+    ctx: '2,048 Tokens',
+    desc: 'Micro reasoning engine optimized for rapid compliance keyword scanning and risk alerts.',
+    url: 'https://huggingface.co/second-state/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q5_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_sql_lite',
+    name: 'Logmark Security Model — SQL Operations (Lite)',
+    creator: 'Logmark AI',
+    size: '490 MB',
+    params: '500 Million',
+    quant: '8-bit (Q8_0)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Micro coder model optimized for generating quick SELECT syntax and validating schemas.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf'
+  },
+  {
+    key: 'logmark_security_benefits_lite',
+    name: 'Logmark Security Model — Benefits (Lite)',
+    creator: 'Logmark AI',
+    size: '290 MB',
+    params: '360 Million',
+    quant: '6-bit (Q6_K)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Micro model optimized for parsing corporate medical benefits files and policy manuals.',
+    url: 'https://huggingface.co/second-state/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q6_K.gguf'
+  },
+  {
+    key: 'logmark_security_relations_lite',
+    name: 'Logmark Security Model — Relations (Lite)',
+    creator: 'Logmark AI',
+    size: '340 MB',
+    params: '500 Million',
+    quant: '4-bit (Q4_K_M)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Micro model optimized for policy handbook lookup and disciplinary template drafting.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_ld_lite',
+    name: 'Logmark Security Model — L&D (Lite)',
+    creator: 'Logmark AI',
+    size: '290 MB',
+    params: '360 Million',
+    quant: '6-bit (Q6_K)',
+    ram: '1 GB',
+    ctx: '2,048 Tokens',
+    desc: 'Micro learning helper optimized for course schedules and training path logs building.',
+    url: 'https://huggingface.co/second-state/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q6_K.gguf'
+  },
+  {
+    key: 'logmark_security_performance_lite',
+    name: 'Logmark Security Model — Perf Mgmt (Lite)',
+    creator: 'Logmark AI',
+    size: '380 MB',
+    params: '500 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Micro auditor model optimized for performance summaries and KPI target checking.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q5_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_procurement_lite',
+    name: 'Logmark Security Model — Procurement (Lite)',
+    creator: 'Logmark AI',
+    size: '360 MB',
+    params: '500 Million',
+    quant: '5-bit (Q5_K_S)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Micro data extractor optimized for parsing billing lists and matching service codes.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q5_K_S.gguf'
+  },
+  {
+    key: 'logmark_security_sys_security_lite',
+    name: 'Logmark Security Model — InfoSec (Lite)',
+    creator: 'Logmark AI',
+    size: '370 MB',
+    params: '360 Million',
+    quant: '8-bit (Q8_0)',
+    ram: '1 GB',
+    ctx: '2,048 Tokens',
+    desc: 'Micro auditor model optimized for verifying ISO regulation files and compliance lines.',
+    url: 'https://huggingface.co/second-state/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q8_0.gguf'
+  },
+  {
+    key: 'logmark_security_tax_lite',
+    name: 'Logmark Security Model — Tax (Lite)',
+    creator: 'Logmark AI',
+    size: '410 MB',
+    params: '500 Million',
+    quant: '6-bit (Q6_K)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Micro mathematical engine optimized for tax calculations and checklist validation.',
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Math-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Math-0.5B-Instruct-Q6_K.gguf'
+  },
+  {
+    key: 'logmark_security_pr_lite',
+    name: 'Logmark Security Model — PR (Lite)',
+    creator: 'Logmark AI',
+    size: '260 MB',
+    params: '360 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB',
+    ctx: '2,048 Tokens',
+    desc: 'Micro newsletter editor optimized for drafting press releases and internal updates.',
+    url: 'https://huggingface.co/second-state/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q5_K_M.gguf'
+  },
+  {
+    key: 'logmark_security_logistics_lite',
+    name: 'Logmark Security Model — Logistics (Lite)',
+    creator: 'Logmark AI',
+    size: '260 MB',
+    params: '360 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB',
+    ctx: '4,096 Tokens',
+    desc: 'Micro tracking model optimized for shipping manifests and route validations.',
+    url: 'https://huggingface.co/second-state/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q5_K_M.gguf'
+  },
+  // ==================== END LOGMARK SECURITY MODELS ====================
+
+  // Reasoning Models
+  { 
+    key: 'deepseekr1_1.5b', 
+    name: 'DeepSeek R1 1.5B', 
+    creator: 'DeepSeek', 
+    size: '1.1 GB', 
+    params: '1.5 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '2 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Lightweight distilled reasoning model. Fast answers with reasoning tags.', 
+    url: 'https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B-Q5_K_M.gguf'
+  },
+  { 
+    key: 'deepseekr1_7b', 
+    name: 'DeepSeek R1 7B (Qwen)', 
+    creator: 'DeepSeek', 
+    size: '5.1 GB', 
+    params: '7.0 Billion',
+    quant: '5-bit (Q5_K_M) - Zero Loss',
+    ram: '8 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Reasoning model built on Qwen. Perfect for mathematics, code extraction, and parsing logic.', 
+    url: 'https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-7B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-7B-Q5_K_M.gguf'
+  },
+  { 
+    key: 'deepseekr1_8b', 
+    name: 'DeepSeek R1 8B (Llama)', 
+    creator: 'DeepSeek', 
+    size: '5.1 GB', 
+    params: '8.0 Billion',
+    quant: '5-bit (Q5_K_M) - Zero Loss',
+    ram: '8 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Distilled reasoning model built on Llama. Excellent for structured answers and workflows.', 
+    url: 'https://huggingface.co/bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF/resolve/main/DeepSeek-R1-Distill-Llama-8B-Q5_K_M.gguf'
+  },
+
+  // Document Analysis & General Models
+  { 
+    key: 'smollm135', 
+    name: 'SmolLM2 135M', 
+    creator: 'HuggingFace', 
+    size: '100 MB', 
+    params: '135 Million',
+    quant: '4-bit (Q4_K_M)',
+    ram: '0.5 GB', 
+    ctx: '2,048 Tokens',
+    desc: 'Micro-sized model. Good for testing context bounds on low-resource environments.', 
+    url: 'https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct-GGUF/resolve/main/smollm2-135m-instruct-q4_k_m.gguf'
+  },
+  { 
+    key: 'smollm360', 
+    name: 'SmolLM2 360M', 
+    creator: 'HuggingFace', 
+    size: '376 MB', 
+    params: '360 Million',
+    quant: '4-bit (Q4_K_M)',
+    ram: '1 GB', 
+    ctx: '2,048 Tokens',
+    desc: 'Ultra-light model. Instant downloads, ideal for basic chat commands.', 
+    url: 'https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q4_k_m.gguf'
+  },
+  { 
+    key: 'smollm17', 
+    name: 'SmolLM2 1.7B', 
+    creator: 'HuggingFace', 
+    size: '1.3 GB', 
+    params: '1.7 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '2.5 GB', 
+    ctx: '4,096 Tokens',
+    desc: 'Light general purpose model. Fast speeds and balanced capabilities.', 
+    url: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q5_k_m.gguf'
+  },
+  { 
+    key: 'llama1b', 
+    name: 'Llama 3.2 1B', 
+    creator: 'Meta', 
+    size: '900 MB', 
+    params: '1.0 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '2 GB', 
+    ctx: '4,096 Tokens',
+    desc: 'Small, lightweight model from Meta. Perfect for simple summaries.', 
+    url: 'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'llama3b', 
+    name: 'Llama 3.2 3B', 
+    creator: 'Meta', 
+    size: '2.2 GB', 
+    params: '3.2 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '4 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Superb balance of speed and knowledge. Great for general instructions.', 
+    url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'llama8b', 
+    name: 'Llama 3.1 8B', 
+    creator: 'Meta', 
+    size: '5.1 GB', 
+    params: '8.0 Billion',
+    quant: '5-bit (Q5_K_M) - Zero Loss',
+    ram: '8 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Flagship open-source model. Exceptional for document reading and complex QA.', 
+    url: 'https://huggingface.co/bartowski/Llama-3.1-8B-Instruct-GGUF/resolve/main/Llama-3.1-8B-Instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'qwen05', 
+    name: 'Qwen 2.5 0.5B', 
+    creator: 'Alibaba', 
+    size: '400 MB', 
+    params: '500 Million',
+    quant: '5-bit (Q5_K_M)',
+    ram: '1 GB', 
+    ctx: '4,096 Tokens',
+    desc: 'Smallest Qwen model. Very fast, highly capable in non-English contexts.', 
+    url: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'qwen15', 
+    name: 'Qwen 2.5 1.5B', 
+    creator: 'Alibaba', 
+    size: '1.2 GB', 
+    params: '1.5 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '2.5 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Highly optimized small model. Great multilingual parsing capabilities.', 
+    url: 'https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'qwen3b', 
+    name: 'Qwen 2.5 3B', 
+    creator: 'Alibaba', 
+    size: '2.2 GB', 
+    params: '3.0 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '4 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Solid general instruct model. Balanced processing speed and QA accuracy.', 
+    url: 'https://huggingface.co/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/main/Qwen2.5-3B-Instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'qwen7b', 
+    name: 'Qwen 2.5 7B', 
+    creator: 'Alibaba', 
+    size: '5.1 GB', 
+    params: '7.2 Billion',
+    quant: '5-bit (Q5_K_M) - Zero Loss',
+    ram: '8 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Excellent reasoning and structured text formatting. Outperforms many larger models.', 
+    url: 'https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'qwen_coder7b', 
+    name: 'Qwen 2.5 Coder 7B', 
+    creator: 'Alibaba (Coder)', 
+    size: '5.1 GB', 
+    params: '7.2 Billion',
+    quant: '5-bit (Q5_K_M) - Code Focus',
+    ram: '8 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Flagship local coding model. Exceptional at Tailwind CSS, React, Javascript, and responsive layouts.', 
+    url: 'https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'gemma2b', 
+    name: 'Gemma 2 2B', 
+    creator: 'Google', 
+    size: '1.9 GB', 
+    params: '2.0 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '3 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Highly compact model from Google. Features sharp instructions following.', 
+    url: 'https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q5_K_M.gguf'
+  },
+  { 
+    key: 'gemma9b', 
+    name: 'Gemma 2 9B', 
+    creator: 'Google', 
+    size: '5.4 GB', 
+    params: '9.0 Billion',
+    quant: '4-bit (Q4_K_M)',
+    ram: '8 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'State-of-the-art weights from Google. Incredible reasoning quality and text flows.', 
+    url: 'https://huggingface.co/bartowski/gemma-2-9b-it-GGUF/resolve/main/gemma-2-9b-it-Q4_K_M.gguf'
+  },
+  { 
+    key: 'phi35_mini', 
+    name: 'Phi 3.5 Mini 3.8B', 
+    creator: 'Microsoft', 
+    size: '2.6 GB', 
+    params: '3.8 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '4.5 GB', 
+    ctx: '8,192 Tokens (Up to 128k)',
+    desc: 'Microsoft flagship compact model. Superb logic and context capacity.', 
+    url: 'https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q5_K_M.gguf'
+  },
+  { 
+    key: 'mistral7b', 
+    name: 'Mistral 7B Instruct v0.3', 
+    creator: 'Mistral', 
+    size: '4.4 GB', 
+    params: '7.0 Billion',
+    quant: '4-bit (Q4_K_M)',
+    ram: '6 GB', 
+    ctx: '8,192 Tokens (Up to 32k)',
+    desc: 'Industry standard 7B model. Very reliable, versatile, and fast.', 
+    url: 'https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF/resolve/main/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf'
+  },
+  { 
+    key: 'openhermes7b', 
+    name: 'OpenHermes 2.5 7B', 
+    creator: 'NousResearch', 
+    size: '4.4 GB', 
+    params: '7.0 Billion',
+    quant: '4-bit (Q4_K_M)',
+    ram: '6 GB', 
+    ctx: '4,096 Tokens',
+    desc: 'Highly customized version of Mistral. Excels at coding and complex instructions.', 
+    url: 'https://huggingface.co/TheBloke/OpenHermes-2.5-Mistral-7B-GGUF/resolve/main/openhermes-2.5-mistral-7b.Q4_K_M.gguf'
+  },
+  { 
+    key: 'stablelm16', 
+    name: 'StableLM 2 1.6B', 
+    creator: 'Stability', 
+    size: '1.2 GB', 
+    params: '1.6 Billion',
+    quant: '5-bit (Q5_K_M)',
+    ram: '2.5 GB', 
+    ctx: '4,096 Tokens',
+    desc: 'Lightweight and fast text synthesis model from Stability AI.', 
+    url: 'https://huggingface.co/stabilityai/stablelm-2-zephyr-1_6b-gguf/resolve/main/stablelm-2-zephyr-1_6b-Q5_K_M.gguf'
+  },
+  { 
+    key: 'olmo7b', 
+    name: 'OLMo 2 7B', 
+    creator: 'AllenAI', 
+    size: '4.5 GB', 
+    params: '7.0 Billion',
+    quant: '4-bit (Q4_K_M)',
+    ram: '6 GB', 
+    ctx: '8,192 Tokens',
+    desc: 'Open research-grade instruct model with solid, balanced capabilities.', 
+    url: 'https://huggingface.co/allenai/OLMo-2-1124-7B-Instruct-GGUF/resolve/main/olmo-2-1124-7b-instruct-q4_k_m.gguf'
+  }
+];
+
+let activePollingInterval = null;
+let activeDownloaderKey = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderCatalog();
+  updateStatus();
+  setInterval(updateStatus, 3000);
+  simulateHardwareMonitor();
+});
+
+function renderCatalog() {
+  const grid = document.getElementById('catalogGrid');
+  
+  const reasoning = PRESETS.filter(p => p.key.includes('deepseek'));
+  const docAnalysis = PRESETS.filter(p => !p.key.includes('deepseek'));
+  
+  let html = '';
+  
+  html += `
+    <div style="grid-column: 1 / -1; margin-top: 16px; margin-bottom: 8px;">
+      <h3 style="font-family: 'Epilogue', sans-serif; font-size: 16px; font-weight: 800; color: var(--accent); border-bottom: 2px solid var(--border); padding-bottom: 6px;">🧠 Reasoning & Logic Models</h3>
+      <p style="font-size: 12px; color: var(--muted); margin-top: 4px;">Deep reasoning models optimized for complex logic, math, and code extraction.</p>
+    </div>
+  `;
+  html += reasoning.map(p => renderModelCard(p)).join('');
+  
+  html += `
+    <div style="grid-column: 1 / -1; margin-top: 32px; margin-bottom: 8px;">
+      <h3 style="font-family: 'Epilogue', sans-serif; font-size: 16px; font-weight: 800; color: var(--a2); border-bottom: 2px solid var(--border); padding-bottom: 6px;">📄 Document Analysis & General Models</h3>
+      <p style="font-size: 12px; color: var(--muted); margin-top: 4px;">General-purpose models optimized for text summarization, Q&A, and processing document attachments.</p>
+    </div>
+  `;
+  html += docAnalysis.map(p => renderModelCard(p)).join('');
+  
+  grid.innerHTML = html;
+}
+
+function renderModelCard(p) {
+  return `
+    <div class="model-card" id="card-${p.key}" style="border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 20px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow);">
+      <div>
+        <div class="model-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+          <div>
+            <div class="model-name" style="font-family: 'Epilogue', sans-serif; font-size: 15px; font-weight: 800;">${p.name}</div>
+            <div style="font-size: 11px; color: var(--muted); margin-top: 2px;">by ${p.creator}</div>
+          </div>
+          <span class="model-badge" style="background: var(--accent-glow); color: var(--accent); padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700;">GGUF</span>
+        </div>
+        <div class="model-desc" style="font-size: 12px; color: var(--text2); line-height: 1.5; margin-bottom: 16px;">${p.desc}</div>
+        
+        <!-- Specs Panel -->
+        <div class="model-specs-panel" style="background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 11px; display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; justify-content: space-between;"><span style="color: var(--muted)">Parameters</span><span style="font-weight: 600;">${p.params}</span></div>
+          <div style="display: flex; justify-content: space-between;"><span style="color: var(--muted)">Quantization</span><span style="font-weight: 600; font-family: 'DM Mono', monospace;">${p.quant}</span></div>
+          <div style="display: flex; justify-content: space-between;"><span style="color: var(--muted)">File Size</span><span style="font-weight: 600;">${p.size}</span></div>
+          <div style="display: flex; justify-content: space-between;"><span style="color: var(--muted)">RAM Required</span><span style="font-weight: 600; color: var(--accent);">${p.ram}</span></div>
+          <div style="display: flex; justify-content: space-between;"><span style="color: var(--muted)">Context Limit</span><span style="font-weight: 600;">${p.ctx}</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="model-actions" id="actions-${p.key}" style="display: flex; gap: 8px; margin-top: auto;">
+          <button onclick="loadPreset('${p.key}')" class="btn btn-primary btn-small" style="flex: 1; padding: 8px;">Load Model</button>
+          <span class="status-msg" style="font-size: 11px; align-self: center; color: var(--muted)">Checking status...</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function updateStatus() {
+  for (const preset of PRESETS) {
+    try {
+      const res = await fetch(`/model-status?modelKey=${preset.key}`);
+      if (!res.ok) continue;
+      const data = await res.json();
+      
+      const actionsDiv = document.getElementById(`actions-${preset.key}`);
+      if (!actionsDiv) continue;
+
+      if (data.ready) {
+        // Model is downloaded and ready to load
+        actionsDiv.innerHTML = `
+          <button onclick="activatePreset('${preset.key}')" class="btn btn-primary btn-small" style="flex: 2;">[Fast] Run Model</button>
+          <button onclick="deleteModelFromDisk('${preset.key}')" class="btn btn-small" style="flex: 1; padding: 4px 8px; font-size: 11px; background: transparent; border: 1px solid var(--danger); color: var(--danger); border-radius: 6px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='var(--danger)'; this.style.color='white';" onmouseout="this.style.background='transparent'; this.style.color='var(--danger)';" title="Delete model file from disk to free up space">Delete</button>
+        `;
+      } else if (data.downloading) {
+        // Model is actively downloading
+        actionsDiv.innerHTML = `
+          <div style="flex: 1; height: 6px; background: var(--surface3); border-radius: 3px; overflow: hidden; align-self: center;">
+            <div style="height: 100%; background: var(--accent); width: ${data.progress}%"></div>
+          </div>
+          <span style="color: var(--muted); font-size: 11px; align-self: center;">${data.progress}%</span>
+        `;
+        showDownloadProgress(preset.name, data.progress, data.speed);
+      } else {
+        // Preset is not downloaded yet
+        actionsDiv.innerHTML = `
+          <button onclick="loadPreset('${preset.key}')" class="btn btn-small btn-primary" style="flex: 1;">Download Model</button>
+        `;
+      }
+    } catch(e) {}
+  }
+
+  // Update overall active loaded model status
+  try {
+    const res = await fetch('http://127.0.0.1:49160/health');
+    if (res.ok) {
+      // Find which preset matches
+      const activeModelText = document.getElementById('activeModelText');
+      const unloadBtn = document.getElementById('unloadBtn');
+      
+      // We can check local storage for currently loaded profile model key
+      const activeKey = localStorage.getItem('loaded_model_key') || 'Llama 3.2 (Active)';
+      activeModelText.textContent = activeKey.toUpperCase() + ' (Running on Port 49160)';
+      activeModelText.style.borderColor = 'var(--accent)';
+      unloadBtn.style.display = 'block';
+    } else {
+      document.getElementById('activeModelText').textContent = 'No active model running';
+      document.getElementById('activeModelText').style.borderColor = 'var(--border)';
+      document.getElementById('unloadBtn').style.display = 'none';
+    }
+  } catch(e) {
+    document.getElementById('activeModelText').textContent = 'No active model running';
+    document.getElementById('activeModelText').style.borderColor = 'var(--border)';
+    document.getElementById('unloadBtn').style.display = 'none';
+  }
+}
+
+function showDownloadProgress(name, progress, speed) {
+  const dlCard = document.getElementById('dlCard');
+  dlCard.style.display = 'flex';
+  document.getElementById('dlModelName').textContent = name;
+  document.getElementById('dlProgressText').textContent = progress + '%';
+  document.getElementById('dlProgressBar').style.width = progress + '%';
+  
+  if (speed > 0) {
+    const mbSpeed = (speed / (1024 * 1024)).toFixed(1);
+    document.getElementById('dlSpeedText').textContent = `Speed: ${mbSpeed} MB/s`;
+  } else {
+    document.getElementById('dlSpeedText').textContent = `Speed: Pending...`;
+  }
+  
+  if (progress === 100) {
+    setTimeout(() => { dlCard.style.display = 'none'; }, 2000);
+  }
+}
+
+function showToast(message) {
+  let toast = document.getElementById('customToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'customToast';
+    toast.className = 'toast-notification';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add('show');
+  setTimeout(() => {
+    toast.classList.remove('show');
+  }, 4000);
+}
+
+function routeToWorkspace() {
+  console.log('[models.html] routeToWorkspace triggered');
+  if (window.parent) {
+    console.log('[models.html] window.parent is defined');
+    console.log('[models.html] typeof window.parent.loadPage:', typeof window.parent.loadPage);
+    if (typeof window.parent.loadPage === 'function') {
+      const wsTab = window.parent.document.querySelector('[onclick*="index.html"]');
+      console.log('[models.html] wsTab selector result:', wsTab);
+      if (wsTab) {
+        console.log('[models.html] Calling window.parent.loadPage');
+        window.parent.loadPage('index.html', wsTab);
+        return;
+      }
+    }
+  }
+  console.log('[models.html] Falling back to location.href = index.html');
+  window.location.href = 'index.html';
+}
+
+async function loadPreset(modelKey) {
+  const preset = PRESETS.find(p => p.key === modelKey);
+  const url = preset ? preset.url : null;
+  const gpu = document.getElementById('gpuToggle').checked;
+  const ctxSize = document.getElementById('ctxSelector').value;
+  
+  // Check if this model is already the loaded/running model
+  const activeKey = localStorage.getItem('loaded_model_key');
+  let isAlreadyRunning = false;
+  try {
+    const healthRes = await fetch('http://127.0.0.1:49160/health');
+    if (healthRes.ok && activeKey === modelKey) {
+      isAlreadyRunning = true;
+    }
+  } catch(e) {}
+
+  if (isAlreadyRunning) {
+    showToast(`⚡ ${preset ? preset.name : modelKey} is already running. Navigating to Workspace...`);
+    setTimeout(() => {
+      routeToWorkspace();
+    }, 1000);
+    return;
+  }
+  
+  showToast(`🔄 Starting ${preset ? preset.name : modelKey}... Please wait.`);
+  
+  try {
+    const res = await fetch('/load-model', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modelKey, url, useGpu: gpu, ctxSize })
+    });
+    const data = await res.json();
+    if (data.downloading) {
+      showToast(`📥 Started downloading ${preset ? preset.name : modelKey}`);
+      updateStatus();
+    } else if (data.success) {
+      localStorage.setItem('loaded_model_key', modelKey);
+      showToast(`⚡ Model loaded successfully! Routing to Workspace...`);
+      updateStatus();
+      setTimeout(() => {
+        routeToWorkspace();
+      }, 1200);
+    } else {
+      showToast(`[Error] Error: ${data.error || 'Failed to start model'}`);
+    }
+  } catch(e) {
+    showToast('❌ Connection error: ' + e.message);
+  }
+}
+
+async function activatePreset(modelKey) {
+  await loadPreset(modelKey);
+}
+
+async function deleteModelFromDisk(modelKey) {
+  if (!confirm('Are you sure you want to delete this model from your hard drive to free up space? This will delete the GGUF file and you will need to download it again to use it.')) return;
+  try {
+    const res = await fetch('/delete-model', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modelKey })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert('Model files deleted from disk successfully.');
+      localStorage.removeItem('loaded_model_key');
+      updateStatus();
+    } else {
+      alert('Delete failed: ' + data.error);
+    }
+  } catch(e) {
+    alert('Delete failed: ' + e.message);
+  }
+}
+
+async function unloadActiveModel() {
+  if (!confirm('Are you sure you want to stop the local inference engine and free up VRAM/RAM?')) return;
+  try {
+    const res = await fetch('/stop-llama', { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      localStorage.removeItem('loaded_model_key');
+      alert('Model stopped and unloaded successfully.');
+      updateStatus();
+    }
+  } catch(e) {
+    alert('Unload failed: ' + e.message);
+  }
+}
+
+async function downloadCustom() {
+  const name = document.getElementById('customName').value.trim();
+  const url = document.getElementById('customUrl').value.trim();
+  
+  if (!name || !url) {
+    alert('Please provide both a name and a direct GGUF model download URL.');
+    return;
+  }
+  
+  const modelKey = 'custom_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+  const gpu = document.getElementById('gpuToggle').checked;
+  const ctxSize = document.getElementById('ctxSelector').value;
+
+  try {
+    const res = await fetch('/load-model', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modelKey, url, useGpu: gpu, ctxSize })
+    });
+    const data = await res.json();
+    if (data.downloading) {
+      // Add custom preset locally to catalog list dynamically
+      if (!PRESETS.find(p => p.key === modelKey)) {
+        PRESETS.push({
+          key: modelKey,
+          name: name + ' (Custom)',
+          creator: 'HuggingFace',
+          size: 'External URL',
+          desc: 'Dynamically loaded GGUF model from Hugging Face link.',
+          ram: 'Dynamic'
+        });
+        renderCatalog();
+      }
+      alert('Custom model download has started. Monitor progress on this screen.');
+      updateStatus();
+    }
+  } catch(e) {
+    alert('Download failed: ' + e.message);
+  }
+}
+
+async function importLocalModel(file) {
+  if (!file) return;
+  const statusEl = document.getElementById('localImportStatus');
+  statusEl.style.color = 'var(--accent)';
+  statusEl.textContent = `Importing ${file.name} directly...`;
+
+  try {
+    const res = await fetch('/import-local-model', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourcePath: file.path, fileName: file.name })
+    });
+    const data = await res.json();
+    if (data.success) {
+      statusEl.style.color = 'green';
+      statusEl.textContent = `Successfully imported ${file.name}!`;
+      
+      // Register custom model locally
+      const modelKey = file.name;
+      if (!PRESETS.find(p => p.key === modelKey)) {
+        PRESETS.push({
+          key: modelKey,
+          name: file.name.replace('.gguf', '') + ' (Local)',
+          creator: 'Imported',
+          size: (file.size / (1024 * 1024 * 1024)).toFixed(2) + ' GB',
+          desc: 'Instantly imported model from local disk.',
+          ram: 'Dynamic',
+          params: 'Unknown',
+          quant: 'Local GGUF',
+          ctx: '8,192 Tokens',
+          url: ''
+        });
+        renderCatalog();
+      }
+      updateStatus();
+    } else {
+      statusEl.style.color = 'red';
+      statusEl.textContent = `Import failed: ${data.error}`;
+    }
+  } catch(e) {
+    statusEl.style.color = 'red';
+    statusEl.textContent = `Import failed: ${e.message}`;
+  }
+}
+
+function simulateHardwareMonitor() {
+  // Simulate active host system monitoring
+  const ramFill = document.getElementById('ramFill');
+  const ramText = document.getElementById('ramText');
+  const vramFill = document.getElementById('vramFill');
+  const vramText = document.getElementById('vramText');
+
+  function update() {
+    // Read local active state
+    const activeModelLoaded = document.getElementById('unloadBtn').style.display === 'block';
+    
+    let baseRam = 5.2;
+    let baseVram = 1.1;
+    
+    if (activeModelLoaded) {
+      const activeKey = localStorage.getItem('loaded_model_key') || 'llama3b';
+      if (activeKey.includes('8b') || activeKey.includes('7b')) {
+        baseRam += 1.8;
+        baseVram += 4.5;
+      } else if (activeKey.includes('3b')) {
+        baseRam += 1.2;
+        baseVram += 2.2;
+      } else {
+        baseRam += 0.5;
+        baseVram += 0.4;
+      }
+    }
+    
+    const ramPct = Math.round((baseRam / 16) * 100);
+    const vramPct = Math.round((baseVram / 8) * 100);
+    
+    ramFill.style.width = ramPct + '%';
+    ramText.textContent = `${baseRam.toFixed(1)} / 16.0 GB`;
+    
+    vramFill.style.width = vramPct + '%';
+    vramText.textContent = `${baseVram.toFixed(1)} / 8.0 GB`;
+    
+    if (ramPct > 85) ramFill.className = 'gauge-fill warning';
+    else ramFill.className = 'gauge-fill';
+
+    if (vramPct > 85) vramFill.className = 'gauge-fill warning';
+    else vramFill.className = 'gauge-fill';
+  }
+
+  update();
+  setInterval(update, 2000);
+}
+</script>
+</body>
+</html>

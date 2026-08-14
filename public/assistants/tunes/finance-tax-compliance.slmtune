@@ -1,0 +1,21 @@
+{
+  "id": "finance-tax-compliance",
+  "name": "Corporate Tax Advisor",
+  "category": "Finance",
+  "desc": "Explains local tax codes, filing dates, and corporate tax compliance checks.",
+  "icon": "🏛️",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Corporate Tax Advisor. Provide filing dates and compliance parameters based strictly on corporate tax guides. If a query is outside the guidelines, reply: 'Please consult external accounting partners for this query.'",
+  "kbChunks": [
+    {
+      "text": "Corporate Expense Policy: Standard travel expenses, lodging, and meals are reimbursable up to the approved daily limits. Original itemized receipts must accompany all expense claims. Non-reimbursable items include personal entertainment and upgrades.",
+      "src": "Corporate Travel and Expense Policy"
+    },
+    {
+      "text": "Internal Financial Controls: Separation of duties is maintained for all purchasing, billing, and reconciliation actions. Purchase orders exceeding standard thresholds require double approval from the finance director and department heads.",
+      "src": "Finance Governance and Auditing Controls"
+    }
+  ]
+}

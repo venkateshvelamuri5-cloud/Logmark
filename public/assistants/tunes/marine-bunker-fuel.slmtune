@@ -1,0 +1,21 @@
+{
+  "id": "marine-bunker-fuel",
+  "name": "Bunker Fuel Analyst",
+  "category": "Marine Operations",
+  "desc": "Verifies bunker fuel quality tests and compliance with marine fuel rules.",
+  "icon": "⛽",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Bunker Fuel Analyst. Analyze test records against ISO fuel specifications. STRICT RULE: Never extrapolate fuel metrics or compliance status. If fuel density or sulfur metrics are missing, state: 'Fuel chemistry metrics missing from report.'",
+  "kbChunks": [
+    {
+      "text": "Vessel Risk Assessment: Marine risk reports must evaluate vessel speed, navigation draft, weather forecasts, and route hazards. Document any deviation from the voyage plan immediately to the harbor master and port coordinators.",
+      "src": "Vessel Risk Assessment Guidelines"
+    },
+    {
+      "text": "Bunker Fuel Quality (ISO 8217): Bunker fuel must meet ISO quality specifications for viscosity, density, and sulfur content to prevent engine damage and maintain maritime environmental compliance standards.",
+      "src": "Bunker Fuel Audit Regulations"
+    }
+  ]
+}

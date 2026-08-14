@@ -1,9 +1,53 @@
 {
-  "name": "logmark-vercel-redirect",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
+  "name": "logmark",
+  "version": "9.0.5",
+  "author": "Logmark",
+  "description": "Logmark - Local AI Model Platform",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-packager . Logmark --platform=win32 --arch=x64 --icon=icon.ico --overwrite --out=dist",
+    "dist-installer": "electron-builder --win",
+    "dist-slmforge": "node build-slmforge.js"
+  },
+  "license": "MIT",
+  "build": {
+    "appId": "com.slmforge.app",
+    "productName": "Logmark",
+    "asarUnpack": [
+      "bin/**/*"
+    ],
+    "files": [
+      "main.js",
+      "package.json",
+      "public/**/*",
+      "resources/**/*",
+      "bin/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^41.7.1",
+    "electron-builder": "^26.8.1",
+    "electron-packager": "^17.1.2",
+    "png-to-ico": "^3.0.1"
+  },
   "dependencies": {
-    "redis": "^4.6.10"
+    "bcryptjs": "^3.0.3",
+    "pg": "^8.22.0",
+    "redis": "^4.7.1"
   }
 }

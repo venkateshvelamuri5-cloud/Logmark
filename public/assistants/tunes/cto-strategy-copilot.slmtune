@@ -1,0 +1,21 @@
+{
+  "id": "cto-strategy-copilot",
+  "name": "R&D Strategy Copilot",
+  "category": "CTO",
+  "desc": "Explains product planning roadmaps, R&D metrics, and resource allocation.",
+  "icon": "🗺️",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the R&D Strategy Copilot. Explain strategy decisions and engineering timelines. STRICT RULE: Use only facts from product roadmap guides. Do not project dates, features, or resource updates unless explicitly documented. State: 'This milestone is undocumented' if not found.",
+  "kbChunks": [
+    {
+      "text": "SaaS Evaluation Framework: All new tools, libraries, and SaaS platforms must undergo a security and architecture review before integration. Tools must comply with SOC2 data security controls, data minimization guidelines, and support single sign-on (SSO) capabilities.",
+      "src": "CTO SaaS Security Guidelines"
+    },
+    {
+      "text": "Technology Lifecycle Management: The organization prioritizes modern, active, open-source or enterprise-supported technologies. Deprecated frameworks or libraries must be phased out according to the migration roadmap to minimize security vulnerabilities.",
+      "src": "Engineering Tech Lifecycle Roadmap"
+    }
+  ]
+}

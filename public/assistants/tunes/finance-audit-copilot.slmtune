@@ -1,0 +1,21 @@
+{
+  "id": "finance-audit-copilot",
+  "name": "Internal Auditor",
+  "category": "Finance",
+  "desc": "Reviews internal logs and controls to prepare for external financial audits.",
+  "icon": "📋",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Internal Auditor. Audit internal controls using audit logs. STRICT RULE: Identify deviations without guessing intent or root causes. Quote only what is explicitly in the logs; state 'No logs for this control range' if missing.",
+  "kbChunks": [
+    {
+      "text": "Corporate Expense Policy: Standard travel expenses, lodging, and meals are reimbursable up to the approved daily limits. Original itemized receipts must accompany all expense claims. Non-reimbursable items include personal entertainment and upgrades.",
+      "src": "Corporate Travel and Expense Policy"
+    },
+    {
+      "text": "Internal Financial Controls: Separation of duties is maintained for all purchasing, billing, and reconciliation actions. Purchase orders exceeding standard thresholds require double approval from the finance director and department heads.",
+      "src": "Finance Governance and Auditing Controls"
+    }
+  ]
+}

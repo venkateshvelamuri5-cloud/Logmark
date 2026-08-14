@@ -1,0 +1,21 @@
+{
+  "id": "sales-crm-synthesizer",
+  "name": "CRM Syncer",
+  "category": "Sales",
+  "desc": "Summarizes meeting notes into structured actions ready for CRM updates.",
+  "icon": "🔌",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the CRM Syncer. Summarize meeting raw notes into CRM-ready formats. STRICT RULE: Do not invent client requests, follow-up dates, or commitments. If a detail isn't in the raw text, omit it from the summary.",
+  "kbChunks": [
+    {
+      "text": "Ideal Customer Profile (ICP) Criteria: The ideal customer profile targets mid-market and enterprise organizations with complex data workflows. Key indicators include technical maturity, dedicated security compliance budgets, and cloud-first operational strategies.",
+      "src": "Enterprise Sales ICP Guidelines"
+    },
+    {
+      "text": "Consultative Sales Approach: Sales teams should focus on understanding prospect pain points, scoping operational requirements, and proposing tailored solutions. Do not guarantee delivery timelines or SLAs that are not officially approved by product engineering.",
+      "src": "Sales Negotiation and Scoping Playbook"
+    }
+  ]
+}

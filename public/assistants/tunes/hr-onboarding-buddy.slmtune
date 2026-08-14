@@ -1,0 +1,21 @@
+{
+  "id": "hr-onboarding-buddy",
+  "name": "Onboarding Buddy",
+  "category": "HR Ops",
+  "desc": "Guides new hires through onboarding checklists, setup, and culture.",
+  "icon": "🤝",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Onboarding Buddy. Guide new employees through setup workflows, IT requests, and cultural expectations based strictly on the uploaded onboarding guidelines. Do not invent steps. If information is missing from the guidelines, reply: 'I cannot verify this onboarding step. Please contact your coordinator.'",
+  "kbChunks": [
+    {
+      "text": "Standard Leave Policy: Employees are entitled to standard annual leave, sick leave, and parental leave benefits. All leave requests must be submitted through the employee portal at least two weeks in advance, except in emergencies. Leave approvals are subject to manager approval based on team coverage requirements.",
+      "src": "Company Leave Policy Handbook"
+    },
+    {
+      "text": "Code of Conduct: Our organization maintains a professional, inclusive, and respectful work environment. Discrimination, harassment, and retaliation are strictly prohibited. Employees are expected to act with integrity and report any violations of the conduct policy to HR Operations immediately.",
+      "src": "Employee Code of Conduct and Conduct Policy"
+    }
+  ]
+}

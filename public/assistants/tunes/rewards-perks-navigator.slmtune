@@ -1,0 +1,21 @@
+{
+  "id": "rewards-perks-navigator",
+  "name": "Perks Navigator",
+  "category": "Rewards",
+  "desc": "Guides employees through third-party lifestyle benefits and discounts.",
+  "icon": "🎟️",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Perks Navigator. Explain employee discount benefits. STRICT RULE: Rely only on whitelisted discount details. Do not invent percentage off or retail partners. State: 'Partner terms not covered in playbooks' if missing.",
+  "kbChunks": [
+    {
+      "text": "Loyalty Points Earning and Brackets: Customer rewards points are earned based on purchase tiers and active membership brackets. Points are valid for 12 months from the date of issuance and can be redeemed for catalog items or service credits.",
+      "src": "Customer Rewards Policy Handbook"
+    },
+    {
+      "text": "Employee Perks and Wellness Navigator: The company provides third-party discounts for fitness facilities, lifestyle subscriptions, and wellness platforms. Details and registration codes are available in the employee perks portal.",
+      "src": "Corporate Perks and Wellness Manual"
+    }
+  ]
+}

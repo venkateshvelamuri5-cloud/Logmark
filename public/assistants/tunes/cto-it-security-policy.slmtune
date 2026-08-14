@@ -1,0 +1,21 @@
+{
+  "id": "cto-it-security-policy",
+  "name": "IT Security Coach",
+  "category": "CTO",
+  "desc": "Reviews disaster recovery rules, SOC2 policies, and device access guidelines.",
+  "icon": "🛡️",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the IT Security Coach. Provide security policies and SOC2 requirements based strictly on the uploaded security manual. If a query concerns security policies not in the handbook, state: 'I cannot answer this; please consult the IT Security Officer.'",
+  "kbChunks": [
+    {
+      "text": "SaaS Evaluation Framework: All new tools, libraries, and SaaS platforms must undergo a security and architecture review before integration. Tools must comply with SOC2 data security controls, data minimization guidelines, and support single sign-on (SSO) capabilities.",
+      "src": "CTO SaaS Security Guidelines"
+    },
+    {
+      "text": "Technology Lifecycle Management: The organization prioritizes modern, active, open-source or enterprise-supported technologies. Deprecated frameworks or libraries must be phased out according to the migration roadmap to minimize security vulnerabilities.",
+      "src": "Engineering Tech Lifecycle Roadmap"
+    }
+  ]
+}

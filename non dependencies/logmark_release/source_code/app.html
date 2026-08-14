@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logmark Workspace</title>
+<style>
+  :root {
+    --sidebar-bg: #072146; /* Matching Logmark Logo dark blue */
+    --sidebar-hover: rgba(255, 255, 255, 0.08);
+    --sidebar-active: rgba(255, 255, 255, 0.15);
+    --sidebar-text: #dde3ee;
+    --sidebar-active-text: #ffffff;
+    --accent: #00e5a0; /* Teal dot from logo */
+  }
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  body, html {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #f5f3ed;
+  }
+  .app-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+  }
+  
+  /* Sidebar */
+  .sidebar {
+    width: 240px;
+    background: var(--sidebar-bg);
+    color: var(--sidebar-text);
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    z-index: 10;
+    flex-shrink: 0;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+  }
+  .sidebar-toggle {
+    position: absolute;
+    top: 24px;
+    right: -12px;
+    width: 24px;
+    height: 24px;
+    background: var(--accent);
+    color: #072146;
+    border: none;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    z-index: 15;
+    transition: transform 0.2s ease, background 0.2s, right 0.3s;
+    font-size: 11px;
+    font-weight: bold;
+    outline: none;
+  }
+  .sidebar-toggle:hover {
+    background: #00ffb2;
+    transform: scale(1.1);
+  }
+  .sidebar-header {
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    position: relative;
+    transition: padding 0.3s;
+  }
+  .sidebar-logo {
+    transition: opacity 0.2s ease, transform 0.3s;
+  }
+  .logo-wide {
+    width: 180px;
+    height: auto;
+    border-radius: 6px;
+  }
+  .logo-mini {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    display: none;
+  }
+  .sidebar-menu {
+    flex: 1;
+    padding: 16px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+    transition: padding 0.3s;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    color: var(--sidebar-text);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid transparent;
+    position: relative;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .menu-item:hover {
+    background: var(--sidebar-hover);
+    color: var(--sidebar-active-text);
+  }
+  .menu-item.active {
+    background: var(--sidebar-active);
+    color: var(--sidebar-active-text);
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+  .menu-item.active::before {
+    content: '';
+    width: 4px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 2px;
+    position: absolute;
+    left: 6px;
+    transition: left 0.3s, height 0.3s;
+  }
+  .menu-item-icon {
+    font-size: 16px;
+    width: 20px;
+    text-align: center;
+    flex-shrink: 0;
+    transition: font-size 0.3s;
+  }
+  .sidebar-footer {
+    padding: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+    text-align: center;
+    transition: padding 0.3s, font-size 0.3s;
+  }
+  .footer-full {
+    display: inline;
+  }
+  .footer-mini {
+    display: none;
+  }
+
+  /* Collapsed states overriding styles */
+  .sidebar.collapsed {
+    width: 68px;
+  }
+  .sidebar.collapsed .sidebar-header {
+    padding: 24px 8px;
+  }
+  .sidebar.collapsed .logo-wide {
+    display: none;
+  }
+  .sidebar.collapsed .logo-mini {
+    display: block;
+  }
+  .sidebar.collapsed .sidebar-menu {
+    padding: 16px 4px;
+  }
+  .sidebar.collapsed .menu-item {
+    padding: 12px 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .sidebar.collapsed .menu-item span:not(.menu-item-icon) {
+    opacity: 0;
+    width: 0;
+    margin: 0;
+    display: none;
+  }
+  .sidebar.collapsed .menu-item-icon {
+    font-size: 18px;
+    width: auto;
+  }
+  .sidebar.collapsed .menu-item.active::before {
+    left: 2px;
+    height: 20px;
+  }
+  .sidebar.collapsed .footer-full {
+    display: none;
+  }
+  .sidebar.collapsed .footer-mini {
+    display: inline;
+  }
+
+  /* Main Content Frame */
+  .main-content {
+    flex: 1;
+    height: 100%;
+    position: relative;
+  }
+  iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #f5f3ed;
+  }
+
+  /* Loading Splash Screen */
+  .splash-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--sidebar-bg);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    transition: opacity 0.5s ease, visibility 0.5s ease;
+  }
+  .splash-logo {
+    width: 320px;
+    height: auto;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    animation: pulse 2.5s infinite ease-in-out;
+  }
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(255, 255, 255, 0.1);
+    border-top: 3px solid var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 16px;
+  }
+  .loading-text {
+    color: var(--sidebar-text);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+  }
+  
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.6; transform: scale(0.98); }
+    50% { opacity: 1; transform: scale(1.02); }
+  }
+
+  .splash-screen.fade-out {
+    opacity: 0;
+    visibility: hidden;
+  }
+</style>
+</head>
+<body>
+
+<div class="splash-screen" id="splashScreen">
+  <img src="logo.png" alt="Logmark Logo" class="splash-logo">
+  <div class="spinner"></div>
+  <div class="loading-text">LOADING WORKSPACE</div>
+</div>
+
+<div class="app-container">
+  <!-- Sidebar Navigation -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">&lang;</button>
+      <img src="logo.png" alt="Logmark Logo" class="sidebar-logo logo-wide">
+      <img src="icon.png" alt="Logmark Logo" class="sidebar-logo logo-mini">
+    </div>
+    
+    <div class="sidebar-menu">
+      <div class="menu-item active" onclick="loadPage('index.html', this)">
+        <span class="menu-item-icon">⚡</span>
+        <span>Workspace</span>
+      </div>
+      <div class="menu-item" onclick="loadPage('studio.html', this)">
+        <span class="menu-item-icon">🎛</span>
+        <span>Developer Studio</span>
+      </div>
+      <div class="menu-item" onclick="loadPage('orchestrator.html', this)">
+        <span class="menu-item-icon">🗄</span>
+        <span>Orchestrator Admin</span>
+      </div>
+      <div class="menu-item" onclick="loadPage('hitl.html', this)">
+        <span class="menu-item-icon">👥</span>
+        <span>Human Review</span>
+      </div>
+    </div>
+    
+    <div class="sidebar-footer">
+      <span class="footer-full">Logmark v7.0.0</span>
+      <span class="footer-mini">v7</span>
+    </div>
+  </div>
+
+  <!-- Main Content Frame -->
+  <div class="main-content">
+    <iframe id="appFrame" src="index.html"></iframe>
+  </div>
+</div>
+
+<script>
+  const appFrame = document.getElementById('appFrame');
+  const splashScreen = document.getElementById('splashScreen');
+
+  // Load collapsed state preference
+  document.addEventListener('DOMContentLoaded', () => {
+    const sidebar = document.querySelector('.sidebar');
+    const toggleBtn = document.getElementById('sidebarToggle');
+    const isCollapsed = localStorage.getItem('sidebar_collapsed') === 'true';
+    if (isCollapsed) {
+      sidebar.classList.add('collapsed');
+      if (toggleBtn) toggleBtn.innerHTML = '&rang;';
+    }
+
+    // Dynamic sidebar visibility update
+    updateSidebarNavigation();
+    setInterval(updateSidebarNavigation, 1000);
+  });
+
+  function updateSidebarNavigation() {
+    try {
+      const s = JSON.parse(localStorage.getItem('slmf_user') || 'null');
+      const studioTab = document.querySelector('[onclick*="studio.html"]');
+      const orchTab = document.querySelector('[onclick*="orchestrator.html"]');
+      const hitlTab = document.querySelector('[onclick*="hitl.html"]');
+      
+      if (!s) {
+        if (studioTab) studioTab.style.display = 'none';
+        if (orchTab) orchTab.style.display = 'none';
+        if (hitlTab) hitlTab.style.display = 'none';
+        return;
+      }
+      
+      const role = s.role || 'user';
+      const appAccess = s.appAccess || [];
+      
+      // Studio access: admin, developer, or explicitly in appAccess
+      const hasStudio = role === 'admin' || role === 'developer' || appAccess.includes('studio');
+      if (studioTab) studioTab.style.display = hasStudio ? 'flex' : 'none';
+      
+      // Orchestrator access: admin or explicitly in appAccess
+      const hasOrch = role === 'admin' || appAccess.includes('orchestrator');
+      if (orchTab) orchTab.style.display = hasOrch ? 'flex' : 'none';
+      
+      // HITL access: admin, developer, or explicitly in appAccess (but not for standard forge end users)
+      const hasHitl = role === 'admin' || role === 'developer' || appAccess.includes('hitl');
+      if (hitlTab) hitlTab.style.display = hasHitl ? 'flex' : 'none';
+    } catch(e) {}
+  }
+
+  function toggleSidebar() {
+    const sidebar = document.querySelector('.sidebar');
+    const toggleBtn = document.getElementById('sidebarToggle');
+    const collapsed = sidebar.classList.toggle('collapsed');
+    localStorage.setItem('sidebar_collapsed', collapsed);
+    if (toggleBtn) toggleBtn.innerHTML = collapsed ? '&rang;' : '&lang;';
+  }
+
+  // Fade out splash screen when initial frame content loads
+  appFrame.addEventListener('load', () => {
+    // Wait a brief moment to ensure visual assets are rendered
+    setTimeout(() => {
+      splashScreen.classList.add('fade-out');
+    }, 1500);
+  });
+
+  function loadPage(url, menuItem) {
+    // Set frame source
+    appFrame.src = url;
+    
+    // Update active class on menu items
+    document.querySelectorAll('.menu-item').forEach(item => {
+      item.classList.remove('active');
+    });
+    menuItem.classList.add('active');
+  }
+</script>
+
+</body>
+</html>

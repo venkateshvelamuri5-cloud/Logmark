@@ -1,0 +1,3332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logmark Agent Suite</title>
+<style>
+  :root {
+    /* ── Logmark palette (Notion/Slack Light-Mode Style) ── */
+    --bg:         #ffffff;      /* clean white background */
+    --surface:    #ffffff;      /* pure white cards & panels */
+    --surface2:   #f4f5f6;      /* light grey hover states */
+    --surface3:   #efeff0;      /* deeper light grey */
+    --border:     #e2e8f0;      /* clean slate rules */
+    --border2:    #cbd5e1;      /* stronger borders */
+
+    /* Brand accents */
+    --accent:     #008080;      /* corporate teal */
+    --accent-hover:#006666;     /* deep teal */
+    --accent-glow:rgba(0,128,128,.06);
+    --a2:         #475569;      /* slate secondary */
+    --a2-glow:    rgba(71,85,105,.06);
+    --a3:         #b45309;      /* warm amber warnings */
+    --danger:     #b91c1c;      /* professional red */
+
+    /* Text */
+    --text:       #1e293b;      /* primary slate text */
+    --text1:      #1e293b;
+    --text2:      #475569;      /* secondary text */
+    --text3:      #64748b;      /* muted text */
+    --muted:      #64748b;
+
+    /* Status */
+    --green:      #0f766e;      /* active success teal */
+    --green-glow: rgba(15,118,110,.08);
+    --amber:      #d97706;
+    --red:        #b91c1c;
+
+    /* Layout */
+    --radius:     8px;
+    --radius-sm:  4px;
+    --shadow:     0 4px 12px rgba(15,23,42,.03), 0 1px 3px rgba(15,23,42,.02);
+    --terminal-bg: #1e1e1e;
+    --terminal-text: #00ffb2;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  body, html {
+    height: 100vh;
+    width: 100vw;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .suite-container {
+    display: flex;
+    height: 100%;
+    width: 100%;
+  }
+
+  /* Left Panel: Roster */
+  .roster-panel {
+    width: 280px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .roster-header {
+    padding: 20px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .roster-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+  .btn-create {
+    width: 100%;
+    padding: 8px 12px;
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.2s;
+  }
+  .btn-create:hover {
+    background: #3b493e;
+  }
+  .roster-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .agent-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .agent-card:hover {
+    background: var(--surface2);
+    border-color: var(--border);
+  }
+  .agent-card.active {
+    background: var(--accent-glow);
+    border-color: var(--accent);
+  }
+  .agent-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .agent-info {
+    flex: 1;
+    overflow: hidden;
+  }
+  .agent-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .agent-desc {
+    font-size: 10px;
+    color: var(--text3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  /* Center Panel: Chat Console */
+  .chat-panel {
+    flex: 1;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 400px;
+  }
+  .chat-header {
+    height: 60px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+  }
+  .chat-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .chat-status-badge {
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 700;
+    background: #e2e0d8;
+    color: var(--text3);
+    text-transform: uppercase;
+  }
+  .chat-status-badge.ready {
+    background: rgba(46, 204, 113, 0.15);
+    color: #27ae60;
+  }
+  .chat-status-badge.running {
+    background: rgba(241, 196, 15, 0.15);
+    color: #f1c40f;
+  }
+  .chat-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .welcome-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    text-align: center;
+    color: var(--text3);
+    padding: 40px;
+  }
+  .welcome-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .welcome-subtitle {
+    font-size: 13px;
+    max-width: 400px;
+    line-height: 1.5;
+  }
+  .message {
+    max-width: 80%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .message.user {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    align-self: flex-end;
+  }
+  .message.bot {
+    background: var(--accent);
+    color: #ffffff;
+    align-self: flex-start;
+  }
+  .chat-footer {
+    padding: 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .input-group {
+    display: flex;
+    gap: 8px;
+  }
+  .chat-input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    font-size: 13px;
+    outline: none;
+    background: var(--surface2);
+  }
+  .chat-input:focus {
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+  .btn-send {
+    padding: 10px 20px;
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-send:hover {
+    background: #3b493e;
+  }
+  .btn-send:disabled {
+    background: var(--border);
+    color: var(--text3);
+    cursor: not-allowed;
+  }
+
+  /* Right Panel: Inspector */
+  .inspector-panel {
+    width: 320px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .inspector-section {
+    padding: 20px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .inspector-section-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .tool-status-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tool-badge {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .tool-label-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #bdc3c7;
+  }
+  .tool-indicator.active {
+    background: #2ecc71;
+  }
+  .terminal-box {
+    flex: 1;
+    background: var(--terminal-bg);
+    color: var(--terminal-text);
+    font-family: "JetBrains Mono", "Courier New", monospace;
+    font-size: 10px;
+    padding: 14px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.4;
+  }
+
+  /* Modal Styles */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+  }
+  .modal-title {
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .modal-close {
+    background: none;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+    color: var(--text3);
+  }
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .form-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text2);
+  }
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    background: var(--surface2);
+    outline: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+  .checkbox-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--surface2);
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .checkbox-item input {
+    accent-color: var(--accent);
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .btn-ghost {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .suite-tabs {
+    display: flex;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    gap: 8px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .suite-tab {
+    background: transparent;
+    border: none;
+    color: var(--text3);
+    font-weight: 700;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    outline: none;
+  }
+  .suite-tab:hover {
+    color: var(--text);
+    background: var(--surface3);
+  }
+  .suite-tab.active {
+    color: var(--accent);
+    background: var(--accent-glow);
+    border: 1px solid rgba(0,128,128,.15);
+  }
+  .suite-page {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+  .suite-page.active {
+    display: flex;
+  }
+  
+  /* Additional layout elements for batch/workflow builder styling */
+  .batch-wrap {
+    display: flex;
+    flex: 1;
+    height: 100%;
+    overflow: hidden;
+  }
+  .batch-left {
+    width: 320px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .batch-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .batch-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    height: 40px;
+    align-items: center;
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .batch-tab {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    border-bottom: 2px solid var(--accent);
+    padding: 10px 4px;
+    margin-bottom: -1px;
+  }
+  .batch-panel {
+    display: none;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .batch-panel.active {
+    display: flex;
+  }
+  .batch-upload-zone {
+    border: 2px dashed var(--border2);
+    border-radius: 8px;
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .batch-upload-zone:hover {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+  }
+  .batch-run-btn {
+    width: 100%;
+    padding: 10px;
+    background: var(--accent);
+    color: #fff;
+    border: 1px solid var(--accent-hover);
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .batch-run-btn:hover {
+    background: var(--accent-hover);
+  }
+  .batch-run-btn:disabled {
+    background: var(--border);
+    border-color: var(--border);
+    color: var(--text3);
+    cursor: not-allowed;
+  }
+</style>
+</head>
+<body>
+
+<div class="suite-tabs">
+  <button class="suite-tab active" onclick="switchSuiteTab('chat', this)">💬 Chat</button>
+  <button class="suite-tab" onclick="switchSuiteTab('workflow', this)">🔄 Workflow Automation</button>
+  <button class="suite-tab" onclick="switchSuiteTab('mcp', this)">🔌 External Plugins</button>
+</div>
+
+<div id="suite-chat-pane" class="suite-page active">
+<div class="suite-container">
+  <!-- Left Panel: Roster -->
+  <div class="roster-panel">
+    <div class="roster-header">
+      <div class="roster-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Agent Suite <span style="font-size:8px; background:#d35400; color:white; padding:2px 4px; border-radius:3px; margin-left:4px; font-weight:800; letter-spacing:0.5px; vertical-align:middle;">ALPHA</span></span>
+        <button onclick="openMcpConfigModal()" style="background:none; border:none; color:var(--text2); cursor:pointer; display:flex; align-items:center; padding:4px;" title="Manage MCP Integration Hub">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+        </button>
+      </div>
+      <button class="btn-create" onclick="openCreateModal()">Create Agent</button>
+    </div>
+    <div class="roster-list" id="rosterList">
+      <!-- Loaded dynamically -->
+    </div>
+  </div>
+
+  <!-- Center Panel: Chat -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <div class="chat-title-group">
+        <div class="agent-avatar" id="activeAvatar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><path d="M12 7v4M8 16h8"></path></svg>
+        </div>
+        <div>
+          <div style="font-weight:800; font-size:14px;" id="activeName">Select an Agent</div>
+          <div style="font-size:10px; color:var(--text3);" id="activeBrain">Pick from the left menu to begin</div>
+        </div>
+      </div>
+      <div class="chat-status-badge" id="activeBadge">Idle</div>
+    </div>
+    <div class="chat-body" id="chatBody">
+      <div class="welcome-state" id="welcomeState">
+        <div style="background:rgba(211,84,0,0.06); border:1px solid rgba(211,84,0,0.20); color:#d35400; padding:14px 20px; border-radius:8px; font-size:11px; margin-bottom:20px; max-width:440px; line-height:1.6; text-align:center;">
+          ⚠️ <strong>Alpha Version Alert:</strong> The Agent Suite (including autonomous ReAct loops and custom MCP tool integrations) is currently in an experimental <strong>Alpha Phase</strong> and is not fully supported or working as expected.
+        </div>
+        <div class="welcome-title">Agent Workspace</div>
+        <div class="welcome-subtitle">Run, inspect, and audit autonomous agents. Connect tools like Web Search or Gmail, select a model brain, and watch step-by-step loops.</div>
+      </div>
+    </div>
+    <div class="chat-footer">
+      <div class="input-group" id="agentInputGroup">
+        <input type="text" class="chat-input" id="chatInput" placeholder="Send a message to the agent..." onkeydown="if(event.key==='Enter') sendMsg()" disabled>
+        <button class="btn-send" id="btnSend" onclick="sendMsg()" disabled>Send</button>
+      </div>
+      <div id="gmailConnectBanner" style="display:none; padding:12px; border-radius:6px; border:1px solid var(--border); background:var(--surface2); align-items:center; justify-content:space-between; gap:12px;">
+        <span style="font-size:12px; font-weight:600; color:var(--text2);">Gmail account not connected. Please connect your email to enable mail scanning.</span>
+        <button onclick="openGmailModal()" style="padding:6px 12px; background:var(--accent); color:white; border:none; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">Connect Gmail</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Panel: Inspector -->
+  <div class="inspector-panel">
+    <div class="inspector-section">
+      <div class="inspector-section-title">Connected Capabilities</div>
+      <div class="tool-status-list" id="toolList">
+        <div class="tool-badge">
+          <div class="tool-label-group">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+            <span>Gmail Inbox</span>
+          </div>
+          <div class="tool-indicator" id="ind-gmail"></div>
+        </div>
+        <div class="tool-badge">
+          <div class="tool-label-group">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span>Web Search</span>
+          </div>
+          <div class="tool-indicator" id="ind-search"></div>
+        </div>
+        <div class="tool-badge">
+          <div class="tool-label-group">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+            <span>Local Filesystem</span>
+          </div>
+          <div class="tool-indicator" id="ind-files"></div>
+        </div>
+      </div>
+    </div>
+    <div class="inspector-section" style="border-bottom:none; padding-bottom:0;">
+      <div class="inspector-section-title">ReAct Thought Console</div>
+    </div>
+    <div class="terminal-box" id="terminalBox">[System] Initialize Console... ready.</div>
+  </div>
+</div>
+</div>
+
+<!-- WORKFLOW AUTOMATION PAGE -->
+<div id="suite-workflow-pane" class="suite-page">
+  <div class="batch-wrap">
+    <!-- LEFT PANEL: Pipeline Designer -->
+    <div class="batch-left" style="overflow-y: auto; max-height: 100%; display:flex; flex-direction:column; gap:16px;">
+      <div style="font-size:20px; font-weight:700; margin-bottom:4px;">🔄 Workflow Automation</div>
+      <p style="font-size:11px; color:var(--text3); margin-top:-10px; line-height:1.4;">Chain inputs, custom AI assistants, Excel macros/templates, and folder actions into unified pipelines.</p>
+
+      <!-- Step 1: Input Trigger -->
+      <div class="step-card" style="border:1px solid var(--border); border-radius:8px; padding:12px; background:var(--surface);">
+        <div style="font-weight:700; font-size:12px; color:var(--accent); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+          <span style="background:var(--accent-glow); padding:2px 6px; border-radius:4px;">Step 1</span> Input Trigger (Folder)
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn btn-ghost" onclick="workflowSelectSourceFolder()" style="width:100%; padding:8px; font-size:11px; border:1px solid var(--border); cursor:pointer;">📁 Select Input Folder</button>
+          <div id="workflowSourceCard" style="display:none; font-size:10px; padding:6px 10px; border-radius:6px; background:var(--surface2); border:1px solid var(--border); word-break:break-all;"></div>
+        </div>
+      </div>
+
+      <!-- Step 2: AI Processor -->
+      <div class="step-card" style="border:1px solid var(--border); border-radius:8px; padding:12px; background:var(--surface);">
+        <div style="font-weight:700; font-size:12px; color:var(--accent); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+          <span style="background:var(--accent-glow); padding:2px 6px; border-radius:4px;">Step 2</span> AI Assistant Agent
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label style="font-size:10px; color:var(--text2); font-weight:600;">Choose Assistant:</label>
+          <select id="workflowAssistantSelect" style="width:100%; padding:8px; background:var(--surface2); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-size:11px; outline:none; cursor:pointer;">
+            <!-- Loaded dynamically from active/subscribed slms -->
+          </select>
+          <label style="font-size:10px; color:var(--text2); font-weight:600; margin-top:4px;">Execution Engine:</label>
+          <select id="workflowEngineSelect" onchange="saveWorkflowState()" style="width:100%; padding:8px; background:var(--surface2); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-size:11px; outline:none; cursor:pointer;">
+            <option value="local">💻 Local SLM (Secure, Offline)</option>
+            <option value="cloud">☁️ Logmark Cloud (Secure Cloud - Fast)</option>
+          </select>
+          <label style="font-size:10px; color:var(--text2); font-weight:600; margin-top:4px;">Local Concurrency (Parallel Workers):</label>
+          <select id="workflowConcurrencySelect" onchange="saveWorkflowState()" style="width:100%; padding:8px; background:var(--surface2); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-size:11px; outline:none; cursor:pointer;">
+            <option value="1">1 (Recommended for weak CPUs)</option>
+            <option value="2">2 (Balanced)</option>
+            <option value="4" selected>4 (Standard - Fast)</option>
+            <option value="6">6 (High-End GPU)</option>
+            <option value="8">8 (Max Speed / Server Mode)</option>
+          </select>
+          <label style="font-size:10px; color:var(--text2); font-weight:600; margin-top:4px;">Instructions for Assistant:</label>
+          <textarea id="workflowAIInstructions" placeholder="e.g. Evaluate this candidate resume against standard requirements, or extract invoice fields." style="width:100%; height:60px; padding:6px 8px; background:var(--surface2); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-size:11px; outline:none; resize:vertical; font-family:inherit;"></textarea>
+        </div>
+      </div>
+
+      <!-- Step 3: Office Templates & VBA Macros -->
+      <div class="step-card" style="border:1px solid var(--border); border-radius:8px; padding:12px; background:var(--surface);">
+        <div style="font-weight:700; font-size:12px; color:var(--accent); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+          <span style="background:var(--accent-glow); padding:2px 6px; border-radius:4px;">Step 3</span> Template Populator & VBA Macros
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label style="font-size:10px; color:var(--text2); font-weight:600;">Document Template (Optional):</label>
+          <label class="batch-upload-zone" style="padding:10px; height:auto; min-height:40px; border-style:dashed; cursor:pointer;">
+            <input type="file" id="workflowTemplateInput" accept=".docx,.xlsx" style="display:none" onchange="workflowLoadTemplate(this.files[0])" onclick="this.value=null">
+            <span class="batch-upload-label" style="font-size:10px;" id="workflowTemplateLabel">Click to select template file (.docx, .xlsx)</span>
+          </label>
+          <div id="workflowTemplateCard" style="display:none; font-size:10px; padding:6px 10px; border-radius:6px; background:var(--surface2); border:1px solid var(--border); word-break:break-all;"></div>
+          
+          <label style="font-size:10px; color:var(--text2); font-weight:600; margin-top:4px;">Excel Macro Name to Run (Optional):</label>
+          <input type="text" id="workflowMacroName" placeholder="e.g. PopulateFormat" style="width:100%; padding:8px; background:var(--surface2); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-size:11px; outline:none;">
+        </div>
+      </div>
+
+      <!-- Step 4: Output File Management -->
+      <div class="step-card" style="border:1px solid var(--border); border-radius:8px; padding:12px; background:var(--surface);">
+        <div style="font-weight:700; font-size:12px; color:var(--accent); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+          <span style="background:var(--accent-glow); padding:2px 6px; border-radius:4px;">Step 4</span> Output Destination
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn btn-ghost" onclick="workflowSelectDestFolder()" style="width:100%; padding:8px; font-size:11px; border:1px solid var(--border); cursor:pointer;">📁 Select Output Folder</button>
+          <div id="workflowDestCard" style="display:none; font-size:10px; padding:6px 10px; border-radius:6px; background:var(--surface2); border:1px solid var(--border); word-break:break-all;"></div>
+          
+          <label style="font-size:10px; color:var(--text2); font-weight:600; margin-top:4px;">File Rename Template:</label>
+          <input type="text" id="workflowRenamePattern" value="Processed_{{FileName}}" style="width:100%; padding:8px; background:var(--surface2); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-size:11px; outline:none;">
+
+          <label style="font-size:10px; color:var(--text2); font-weight:600; margin-top:8px;">Desired Outputs:</label>
+          <div style="display:flex; flex-direction:column; gap:6px; font-size:10px; margin-top:4px;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="outOptIndivText" checked onchange="saveWorkflowState()" style="cursor:pointer;"> Individual Text Reports
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="outOptTemplate" checked onchange="saveWorkflowState()" style="cursor:pointer;"> Template Populated Files (cloned templates)
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="outOptDocx" checked onchange="saveWorkflowState()" style="cursor:pointer;"> Individual Word Reports (.docx)
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="outOptPdf" checked onchange="saveWorkflowState()" style="cursor:pointer;"> Individual PDF Reports (.pdf)
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="outOptConsolCsv" checked onchange="saveWorkflowState()" style="cursor:pointer;"> Consolidated CSV Leaderboard
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="outOptConsolMd" checked onchange="saveWorkflowState()" style="cursor:pointer;"> Consolidated Markdown Report
+            </label>
+          </div>
+
+          <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 4px;">
+            <label style="font-size:10px; color:var(--text2); font-weight:600;">Report Layout & Structure Style:</label>
+            <select id="reportLayoutFormat" onchange="saveWorkflowState()" class="field" style="font-size:11px; padding:6px 10px; border-radius:6px; background:var(--surface2); border:1px solid var(--border2); color:var(--text); outline:none; cursor:pointer; width:100%;">
+              <option value="exec_summary" selected>Executive Summary (Score + Strengths + Gaps)</option>
+              <option value="detailed_audit">Detailed Compliance Audit (Strict Evidence Matrix)</option>
+              <option value="gap_fit">Candidate Gap & Fit Report (Training Needs Matrix)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Execution Trigger -->
+      <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
+        <button class="batch-run-btn" id="workflowRunBtn" onclick="runWorkflowPipeline()">▶ Run Workflow Pipeline</button>
+        <button class="batch-run-btn" id="workflowStopBtn" onclick="stopWorkflowPipeline()" style="background:#ef4444; border-color:#dc2626; display:none;">🛑 Stop Workflow</button>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Execution Logs -->
+    <div class="batch-right">
+      <div class="batch-tabs">
+        <div class="batch-tab active">Execution Console &amp; Logs</div>
+      </div>
+      <div class="batch-panel active" style="padding:16px; display:flex; flex-direction:column; gap:12px; height:calc(100% - 40px);">
+        <div class="console-wrap" style="flex:1; border:1px solid var(--border); border-radius:8px; background:#1e1e1e; color:#fff; display:flex; flex-direction:column; overflow:hidden;">
+          <div class="console-head" style="background:#252526; padding:8px 12px; font-size:11px; font-family:'DM Mono',monospace; border-bottom:1px solid #2d2d2d; color:#888; display:flex; justify-content:space-between;">
+            <span>PIPELINE LOGS</span>
+            <span style="cursor:pointer;" onclick="clearWorkflowConsole()">Clear</span>
+          </div>
+          <div class="console-out" id="workflowConsoleOut" style="flex:1; padding:12px; font-family:'DM Mono',monospace; font-size:11px; overflow-y:auto; line-height:1.5; color:#d4d4d4;">
+            <span style="color:#6a9955;">// Configure your workflow steps on the left, then click "Run Workflow Pipeline"...</span>
+          </div>
+        </div>
+
+        <div id="workflowProgressWrap" style="display:none;">
+          <div style="height:4px; background:var(--border2); border-radius:2px; overflow:hidden; margin-bottom:6px">
+            <div id="workflowProgFill" style="height:100%; background:linear-gradient(90deg,var(--accent),#8B5CF6); border-radius:2px; transition:width .3s; width:0%"></div>
+          </div>
+          <div id="workflowProgLabel" style="font-size:10px; color:var(--text3)">Processing...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXTERNAL PLUGINS / MCP PANEL -->
+<div id="suite-mcp-pane" class="suite-page">
+  <div class="page-wrap" style="padding:24px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:20px; width:100%;">
+    <div>
+      <h2 style="font-size:20px; font-weight:700; margin-bottom:4px;">🔌 Enterprise MCP Integration Hub</h2>
+      <p style="font-size:12px; color:var(--text3);">Equip your custom agents and workflows with live databases, search, or email tools.</p>
+    </div>
+    
+    <div style="display: flex; gap: 20px; height: calc(100vh - 180px); overflow: hidden;">
+      <!-- Left side: catalog of 100+ connectors -->
+      <div style="flex: 1; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius:8px; padding: 16px; min-height: 0; background:var(--surface);">
+        <div style="font-weight: 700; font-size: 12px; color: var(--text2); margin-bottom: 6px;">100+ Enterprise Connectors</div>
+        <input type="text" id="mcpHubSearch2" placeholder="Search enterprise connectors..." oninput="filterMcpHub2()" style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 11px; outline: none; margin-bottom: 10px;">
+        <div id="mcpHubList2" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;">
+          <!-- Loaded dynamically -->
+        </div>
+      </div>
+      
+      <!-- Right side: Connection Status & Custom Spawner -->
+      <div style="flex: 1.2; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0;">
+        <div id="mcpDetailsPanel2" style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+          <div style="font-size: 9px; color: var(--text3); text-transform: uppercase; font-weight: 700; margin-bottom: 2px;">Selected Connector</div>
+          <h3 id="selectedMcpName2" style="font-size: 14px; font-weight: 800; color: var(--text); margin: 0 0 4px 0;">Select a connector</h3>
+          <p id="selectedMcpDesc2" style="font-size: 11px; color: var(--text2); margin: 0 0 12px 0; line-height: 1.4;">Configure credentials and activate to unlock its tools for all agents.</p>
+          
+          <div id="mcpConfigForm2" style="display: none; flex-direction:column; gap:8px;">
+            <div class="form-group">
+              <label class="form-label" id="mcpKeyLabel2" style="font-size:10px; font-weight:700;">Credential / Connection String</label>
+              <input type="text" class="form-input" id="mcpKeyValue2" placeholder="" style="padding: 8px 12px; font-size:11px;">
+            </div>
+            <button class="btn-primary" onclick="connectCatalogMcp2()" style="width: 100%; padding: 8px; font-size:11px;">Activate and Initialize</button>
+          </div>
+          
+          <div id="mcpStatusPanel2" style="display: none;">
+            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
+              <div style="width:8px; height:8px; border-radius:50%; background: #00e5a0;"></div>
+              <strong style="font-size: 11px; color: var(--accent);">Active & Connected</strong>
+            </div>
+            <button class="btn-ghost" onclick="disconnectCatalogMcp2()" style="width: 100%; padding: 8px; border-color: #ff4d4d; color: #ff4d4d; font-size:11px;">Disconnect Server</button>
+          </div>
+        </div>
+        
+        <div style="border: 1px solid var(--border); border-radius: 8px; padding: 16px; background:var(--surface);">
+          <h4 style="font-size: 12px; font-weight: 700; color: var(--text2); margin: 0 0 4px 0;">🔌 Custom Command Server (Stdio)</h4>
+          <p style="font-size: 10px; color: var(--text3); margin-bottom: 10px;">Spawn arbitrary command-line based stdio MCP servers.</p>
+          
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <input type="text" id="customMcpName2" placeholder="Server Name (e.g. SQLite DB)" class="form-input" style="padding: 8px 12px; font-size:11px;">
+            <input type="text" id="customMcpCmd2" placeholder="Command (e.g. npx -y @modelcontextprotocol/server-postgres)" class="form-input" style="padding: 8px 12px; font-size:11px;">
+            <input type="text" id="customMcpArgs2" placeholder="Arguments Array JSON (e.g. ['postgresql://...'])" class="form-input" style="padding: 8px 12px; font-size:11px;">
+            <button class="btn-primary" onclick="connectCustomMcp2()" style="width: fit-content; padding: 8px 16px; font-size:11px;">+ Spawn Server</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Connect Gmail -->
+<div class="modal-overlay" id="gmailModal">
+  <div class="modal-card" style="max-width: 400px;">
+    <div class="modal-header">
+      <div class="modal-title">Connect Gmail Account</div>
+      <button class="modal-close" onclick="closeGmailModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Gmail Email Address</label>
+      <input type="email" class="form-input" id="gmailEmail" placeholder="user@gmail.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Gmail App Password / Token</label>
+      <input type="password" class="form-input" id="gmailToken" placeholder="xxxx xxxx xxxx xxxx">
+      <span style="font-size: 10px; color: var(--text3);">Generate an App Password inside your Google Account settings to connect securely.</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeGmailModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveGmailConnection()">Connect Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Manage MCP Connections -->
+<div class="modal-overlay" id="mcpConfigModal">
+  <div class="modal-card" style="max-width: 850px; width: 90%; height: 75vh; display: flex; flex-direction: column; background: var(--surface); color: var(--text);">
+    <div class="modal-header" style="border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+      <div class="modal-title" style="display:flex; align-items:center; gap:8px; font-weight:800; font-size:16px;">
+        <span>🔌 Enterprise MCP Integration Hub</span>
+      </div>
+      <button class="modal-close" onclick="closeMcpConfigModal()">✕</button>
+    </div>
+    
+    <div style="display: flex; flex: 1; overflow: hidden; min-height: 0; gap: 20px; padding: 16px 0;">
+      <!-- Left side: catalog of 100+ connectors -->
+      <div style="flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--border); padding-right: 16px; min-height: 0;">
+        <div style="font-weight: 700; font-size: 12px; color: var(--text2); margin-bottom: 6px;">100+ Enterprise Connectors</div>
+        <input type="text" id="mcpHubSearch" placeholder="Search enterprise connectors..." oninput="filterMcpHub()" style="width: 100%; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 11px; outline: none; margin-bottom: 10px;">
+        <div id="mcpHubList" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;">
+          <!-- Loaded dynamically -->
+        </div>
+      </div>
+      
+      <!-- Right side: Connection Status & Custom Spawner -->
+      <div style="flex: 1.2; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; padding-right: 4px; min-height: 0;">
+        <!-- active connection details -->
+        <div id="mcpDetailsPanel" style="background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 14px;">
+          <div style="font-size: 9px; color: var(--text3); text-transform: uppercase; font-weight: 700; margin-bottom: 2px;">Selected Connector</div>
+          <h3 id="selectedMcpName" style="font-size: 14px; font-weight: 800; color: var(--text); margin: 0 0 4px 0;">Select a connector</h3>
+          <p id="selectedMcpDesc" style="font-size: 11px; color: var(--text2); margin: 0 0 12px 0; line-height: 1.4;">Configure credentials and activate to unlock its tools for all agents.</p>
+          
+          <div id="mcpConfigForm" style="display: none;">
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label class="form-label" id="mcpKeyLabel" style="font-size:10px; font-weight:700;">Credential / Connection String</label>
+              <input type="text" class="form-input" id="mcpKeyValue" placeholder="" style="padding: 6px 10px; font-size:11px;">
+            </div>
+            <button class="btn-primary" onclick="connectCatalogMcp()" style="width: 100%; padding: 8px; font-size:11px;">Activate and Initialize</button>
+          </div>
+          
+          <div id="mcpStatusPanel" style="display: none;">
+            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
+              <div style="width:8px; height:8px; border-radius:50%; background: #00e5a0;"></div>
+              <strong style="font-size: 11px; color: var(--accent);">Active & Connected</strong>
+            </div>
+            <button class="btn-ghost" onclick="disconnectCatalogMcp()" style="width: 100%; padding: 8px; border-color: #ff4d4d; color: #ff4d4d; font-size:11px;">Disconnect Server</button>
+          </div>
+        </div>
+        
+        <!-- custom spawner form -->
+        <div style="border: 1px solid var(--border); border-radius: 8px; padding: 14px;">
+          <h4 style="font-size: 12px; font-weight: 700; color: var(--text2); margin: 0 0 4px 0;">🔌 Custom Command Server (Stdio)</h4>
+          <p style="font-size: 10px; color: var(--text3); margin-bottom: 10px;">Spawn arbitrary command-line based stdio MCP servers.</p>
+          
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <input type="text" id="customMcpName" placeholder="Server Name (e.g. SQLite DB)" class="form-input" style="padding: 6px 10px; font-size:11px;">
+            <input type="text" id="customMcpCmd" placeholder="Command (e.g. npx -y @modelcontextprotocol/server-postgres)" class="form-input" style="padding: 6px 10px; font-size:11px;">
+            <input type="text" id="customMcpArgs" placeholder="Arguments Array JSON (e.g. ['postgresql://...'])" class="form-input" style="padding: 6px 10px; font-size:11px;">
+            <button class="btn-primary" onclick="connectCustomMcp()" style="width: fit-content; padding: 6px 12px; font-size:11px;">+ Spawn Server</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Create Agent -->
+<div class="modal-overlay" id="createModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">Create Custom Agent</div>
+      <button class="modal-close" onclick="closeCreateModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Agent Name</label>
+      <input type="text" class="form-input" id="formName" placeholder="e.g. Audit Scout">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Model Brain (Select model)</label>
+      <select class="form-select" id="formBrain">
+        <optgroup label="Local Models">
+          <option value="llama3b">Llama 3.2 3B</option>
+          <option value="qwen15">Qwen 2.5 1.5B</option>
+          <option value="smollm360">SmolLM2 360M</option>
+        </optgroup>
+        <optgroup label="Cloud Models">
+          <option value="gpt-4o">GPT-4o (OpenAI)</option>
+          <option value="gpt-4o-mini">GPT-4o Mini (OpenAI)</option>
+          <option value="claude-3-5-sonnet">Claude 3.5 Sonnet (Anthropic)</option>
+          <option value="gemini-1.5-flash">Gemini 1.5 Flash (Google)</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">System Role &amp; Instructions</label>
+      <textarea class="form-textarea" id="formPrompt" rows="4" placeholder="Describe the agent's persona and core task instructions..."></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Tool Access Permissions</label>
+      <div style="margin-bottom: 8px;">
+        <input type="text" id="mcpSearchInput" placeholder="Search 100+ Enterprise tools (e.g. Postgres, Slack)..." oninput="filterMcpCatalog()" style="width:100%; padding:8px 12px; border-radius:6px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-size:12px; outline:none; margin-bottom:8px;">
+      </div>
+      <div class="checkbox-group" style="max-height: 240px; overflow-y: auto; padding: 10px; border-radius: 6px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px;" id="mcpCatalogContainer">
+        <!-- Rendered Dynamically -->
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeCreateModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveCustomAgent()">Save Agent</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Unified Request router supporting direct cloud keys and local llama-servers on port 49160
+  async function makeModelCompletionRequest(modelKey, systemPrompt, history, onChunk) {
+    const isGpt = modelKey.startsWith('gpt-');
+    const isClaude = modelKey.startsWith('claude-');
+    const isGemini = modelKey.startsWith('gemini-');
+    const isGithub = modelKey.startsWith('github-');
+    const isCloud = isGpt || isClaude || isGemini || isGithub;
+
+    if (isCloud) {
+      if (isGpt) {
+        const apiKey = localStorage.getItem('slmf_openai_key');
+        if (!apiKey) throw new Error('Missing slmf_openai_key in local storage. Connect OpenAI in FoundrySettings.');
+        const messages = [{ role: 'system', content: systemPrompt }, ...history];
+        
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({ model: modelKey, messages, stream: true })
+        });
+        if (!res.ok) throw new Error(`OpenAI API failed: ${res.statusText}`);
+        
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value);
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6).trim();
+              if (dataStr === '[DONE]') {
+                try { reader.cancel(); } catch(e) {}
+                return;
+              }
+              try {
+                const parsed = JSON.parse(dataStr);
+                const delta = parsed.choices[0].delta.content || '';
+                if (delta) onChunk(delta);
+              } catch(e) {}
+            }
+          }
+        }
+      } else if (isClaude) {
+        const apiKey = localStorage.getItem('slmf_claude_key');
+        if (!apiKey) throw new Error('Missing slmf_claude_key in local storage. Connect Claude in FoundrySettings.');
+        const messages = [...history];
+        
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'dangerously-allow-html-user-override': 'true'
+          },
+          body: JSON.stringify({
+            model: modelKey === 'claude-3-5-sonnet' ? 'claude-3-5-sonnet-20240620' : modelKey,
+            system: systemPrompt,
+            messages,
+            stream: true,
+            max_tokens: 1024
+          })
+        });
+        if (!res.ok) throw new Error(`Anthropic API failed: ${res.statusText}`);
+        
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value);
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6).trim();
+              if (dataStr === '[DONE]') {
+                try { reader.cancel(); } catch(e) {}
+                return;
+              }
+              try {
+                const parsed = JSON.parse(dataStr);
+                if (parsed.type === 'content_block_delta' && parsed.delta && parsed.delta.text) {
+                  onChunk(parsed.delta.text);
+                }
+              } catch(e) {}
+            }
+          }
+        }
+      } else if (isGemini) {
+        const apiKey = localStorage.getItem('slmf_gemini_key');
+        if (!apiKey) throw new Error('Missing slmf_gemini_key in local storage. Connect Gemini in FoundrySettings.');
+        
+        const contents = history.map(h => ({
+          role: h.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: h.content }]
+        }));
+        
+        const targetModel = modelKey === 'gemini-1.5-flash' ? 'gemini-1.5-flash' : 'gemini-1.5-pro';
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:streamGenerateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents,
+            systemInstruction: { parts: [{ text: systemPrompt }] }
+          })
+        });
+        if (!res.ok) throw new Error(`Google Gemini API failed: ${res.statusText}`);
+        
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value);
+          const textRegex = /"text":\s*"([^"]+)"/g;
+          let match;
+          while ((match = textRegex.exec(buffer)) !== null) {
+            const textVal = match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+            onChunk(textVal);
+          }
+          buffer = '';
+        }
+      } else if (isGithub) {
+        const apiKey = localStorage.getItem('slmf_github_key');
+        if (!apiKey) throw new Error('Missing slmf_github_key in local storage. Connect GitHub Connect Key in API settings.');
+        const messages = [{ role: 'system', content: systemPrompt }, ...history];
+        const realModelName = modelKey.replace('github-', '');
+        
+        const res = await fetch('https://models.inference.ai.azure.com/chat/completions', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json', 
+            'Authorization': `Bearer ${apiKey}` 
+          },
+          body: JSON.stringify({ 
+            model: realModelName, 
+            messages: messages, 
+            stream: true 
+          })
+        });
+        if (!res.ok) throw new Error(`GitHub Models API failed: ${res.statusText}`);
+        
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value);
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6).trim();
+              if (dataStr === '[DONE]') {
+                try { reader.cancel(); } catch(e) {}
+                return;
+              }
+              try {
+                const parsed = JSON.parse(dataStr);
+                const delta = parsed.choices[0].delta.content || '';
+                if (delta) onChunk(delta);
+              } catch(e) {}
+            }
+          }
+        }
+      } else if (modelKey.startsWith('groq-')) {
+        const apiKey = localStorage.getItem('slmf_groq_key');
+        if (!apiKey) throw new Error('Missing slmf_groq_key in local storage. Connect Groq LPU Key in API settings.');
+        const messages = [{ role: 'system', content: systemPrompt }, ...history];
+        const realModelName = modelKey.replace('groq-', '');
+        
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json', 
+            'Authorization': `Bearer ${apiKey}` 
+          },
+          body: JSON.stringify({ 
+            model: realModelName, 
+            messages: messages, 
+            stream: true 
+          })
+        });
+        if (!res.ok) throw new Error(`Groq API failed: ${res.statusText}`);
+        
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value);
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6).trim();
+              if (dataStr === '[DONE]') {
+                try { reader.cancel(); } catch(e) {}
+                return;
+              }
+              try {
+                const parsed = JSON.parse(dataStr);
+                const delta = parsed.choices[0].delta.content || '';
+                if (delta) onChunk(delta);
+              } catch(e) {}
+            }
+          }
+        }
+      }
+    } else {
+      const isCloudEnabled = localStorage.getItem('slmf_logmark_cloud_enabled') === 'true';
+      if (isCloudEnabled) {
+        logTerminal(`[Logmark Cloud] Routing query to Vercel central completion proxy...`);
+        let mappedModel = 'llama-3.1-8b-instant';
+        if (modelKey.includes('7b') || modelKey.includes('8b')) {
+          mappedModel = 'llama-3.1-8b-instant';
+        } else if (modelKey.includes('70b')) {
+          mappedModel = 'llama-3.1-70b-versatile';
+        }
+        
+        const messages = [{ role: 'system', content: systemPrompt }, ...history];
+        try {
+          const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              profileId: 'default',
+              messages: messages,
+              model: mappedModel
+            })
+          });
+          
+          if (!res.ok) throw new Error(`Cloud proxy failed: ${res.statusText}`);
+          const data = await res.json();
+          const reply = data.choices?.[0]?.message?.content || '';
+          onChunk(reply);
+          return;
+        } catch (err) {
+          logTerminal(`[Logmark Cloud] Proxy failed, falling back to local: ${err.message}`);
+          // Fall through
+        }
+      }
+
+      // Local or Custom Hosted Server Completion Endpoint Query
+      const dbConfigSaved = localStorage.getItem('slmf_db_config');
+      let customServerUrl = 'http://127.0.0.1:49160';
+      try {
+        if (dbConfigSaved) {
+          const parsed = JSON.parse(dbConfigSaved);
+          if (parsed.modelServerUrl) {
+            customServerUrl = parsed.modelServerUrl.replace(/\/$/, '');
+          }
+        }
+      } catch(e) {}
+      
+      logTerminal(`[Inference Engine] Sending request to model API at ${customServerUrl}...`);
+      const messages = [{ role: 'system', content: systemPrompt }, ...history];
+      try {
+        const res = await fetch(`${customServerUrl}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: modelKey,
+            messages: messages,
+            temperature: 0.0,
+            stream: true
+          })
+        });
+        if (!res.ok) throw new Error(`Local Server offline or failed: ${res.statusText}`);
+        
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value);
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6).trim();
+              if (dataStr === '[DONE]') {
+                try { reader.cancel(); } catch(e) {}
+                return;
+              }
+              try {
+                const parsed = JSON.parse(dataStr);
+                const delta = parsed.choices[0].delta.content || '';
+                if (delta) onChunk(delta);
+              } catch(e) {}
+            }
+          }
+        }
+      } catch(err) {
+        throw new Error(`Local Model Server offline. Please navigate to the Workspace tab, select ${modelKey}, and boot the model first.`);
+      }
+    }
+  }
+
+  // Roster Preset Agents (Icons updated with inline SVGs instead of characters)
+  const SVG_ICONS = {
+    gmail: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>`,
+    search: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`,
+    file: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`
+  };
+
+  const PRESET_AGENTS = [
+    {
+      id: "agent-gmail",
+      name: "Gmail Inbox Manager",
+      iconSvg: SVG_ICONS.gmail,
+      brain: "llama3b",
+      desc: "Scans, summarizes, and marks emails read.",
+      systemPrompt: "You are an autonomous Email Manager Agent. You have access to the [list_unread_emails] and [mark_email_as_read] tools. If the user asks you to check or summarize mail, first retrieve them, write a short bullet-point summary, and then mark them as read. You must call these tools using JSON tool payloads: {\"tool\": \"list_unread_emails\", \"args\": {}} or {\"tool\": \"mark_email_as_read\", \"args\": {\"id\": \"msg-101\"}}.",
+      tools: ["gmail_agent", "file_inspector"]
+    },
+    {
+      id: "agent-market",
+      name: "Market Pricing Scout",
+      iconSvg: SVG_ICONS.search,
+      brain: "llama3b",
+      desc: "Searches the web for pricing audits.",
+      systemPrompt: "You are a Market Intelligence Analyst. Use your [web_search] tool to research current pricing options, summarize the pricing trends, and output a clean table. Use JSON tool calls: {\"tool\": \"web_search\", \"args\": {\"query\": \"competitor compute pricing\"}}.",
+      tools: ["web_search"]
+    },
+    {
+      id: "agent-auditor",
+      name: "Workspace File Auditor",
+      iconSvg: SVG_ICONS.file,
+      brain: "llama3b",
+      desc: "Queries local source files for analysis.",
+      systemPrompt: "You are a Workspace Code Auditor. Use [list_files] and [read_file] tools to check source integrity and summarize findings. Use JSON tool calls: {\"tool\": \"list_files\", \"args\": {}} or {\"tool\": \"read_file\", \"args\": {\"filename\": \"package.json\"}}.",
+      tools: ["file_inspector"]
+    }
+  ];
+
+  let agents = [...PRESET_AGENTS];
+  let activeAgent = null;
+  let activeAgentHistory = [];
+  let isExecuting = false;
+
+  // Local Tool Runners
+  const MOCK_EMAILS = [
+    { id: "msg-101", sender: "operations@logmark.co", subject: "Server CPU Load Threshold", body: "Warning: cpu cores exceeded 92% utilization during compilation." },
+    { id: "msg-102", sender: "billing@logmark.co", subject: "Invoice pending payment", body: "Total amount of $1,240 is outstanding for Logmark Cloud Compute." },
+    { id: "msg-103", sender: "hr@logmark.co", subject: "Workspace ergonomic review", body: "Please confirm that you have read the local ergonomic compliance guide." }
+  ];
+
+  function runGmailList() {
+    const userEmail = localStorage.getItem('slmf_gmail_email') || 'authorized@gmail.com';
+    logTerminal(`[Action] list_unread_emails() triggered for account: ${userEmail}`);
+    const payload = JSON.stringify(MOCK_EMAILS, null, 2);
+    logJsonPayload("list_unread_emails() return value", payload);
+    return JSON.stringify(MOCK_EMAILS);
+  }
+
+  function runGmailRead(args) {
+    const id = args.id;
+    logTerminal(`[Action] mark_email_as_read(id: "${id}") triggered.`);
+    logJsonPayload("mark_email_as_read() args", JSON.stringify(args, null, 2));
+    const response = { status: "success", message: `Email ${id} flagged read` };
+    logJsonPayload("mark_email_as_read() return value", JSON.stringify(response, null, 2));
+    return JSON.stringify(response);
+  }
+
+  function runWebSearch(args) {
+    const q = (args.query || "").toLowerCase();
+    logTerminal(`[Action] web_search(query: "${args.query}") triggered.`);
+    logJsonPayload("web_search() args", JSON.stringify(args, null, 2));
+    
+    let result = { source: "DuckDuckGo", results: [`Standard search result match for: ${args.query}`] };
+    if (q.includes("aws") || q.includes("billing") || q.includes("pricing")) {
+      result = {
+        source: "DuckDuckGo",
+        results: [
+          { title: "AWS EC2 pricing ratios", text: "t3.medium compute costs $0.0416 per hour; m5.large costs $0.096 per hour." },
+          { title: "GCP Compute Engine pricing ratios", text: "e2-medium cost metrics evaluate to $0.0335 per hour." }
+        ]
+      };
+    }
+    logJsonPayload("web_search() return value", JSON.stringify(result, null, 2));
+    return JSON.stringify(result);
+  }
+
+  function runListFiles() {
+    logTerminal("[Action] list_files() triggered.");
+    const files = ["index.html", "studio.html", "orchestrator.html", "package.json", "main.js"];
+    logJsonPayload("list_files() return value", JSON.stringify(files, null, 2));
+    return JSON.stringify(files);
+  }
+
+  function runReadFile(args) {
+    const file = args.filename;
+    logTerminal(`[Action] read_file(filename: "${file}") triggered.`);
+    logJsonPayload("read_file() args", JSON.stringify(args, null, 2));
+    
+    let response = { status: "success", content: `Mocked code contents block for ${file}` };
+    if (file === "package.json") {
+      response = { name: "logmark", version: "8.0.0", description: "Enterprise local AI workspace" };
+    }
+    logJsonPayload("read_file() return value", JSON.stringify(response, null, 2));
+    return JSON.stringify(response);
+  }
+
+  // Load roster
+  function loadRoster() {
+    let custom = [];
+    try { custom = JSON.parse(localStorage.getItem('slmf_custom_agents') || '[]'); } catch(e) {}
+    
+    // Fetch active slms from workspace cache
+    let cacheSlms = [];
+    try {
+      const u = JSON.parse(localStorage.getItem('slmf_user') || '{}');
+      if (u && u.email) {
+        const cacheKey = 'slmforge_user_slms_' + u.email.toLowerCase().replace(/[^a-z0-9]/g,'_');
+        const cacheData = JSON.parse(localStorage.getItem(cacheKey) || '{}');
+        if (cacheData && Array.isArray(cacheData.profiles)) {
+          cacheSlms = cacheData.profiles.map(p => ({
+            id: p.id,
+            name: p.name,
+            iconSvg: `<div style="font-size:16px">${p.icon || '🤖'}</div>`,
+            brain: p.modelKey || 'llama3b',
+            desc: p.description || 'Assigned AI Assistant',
+            systemPrompt: p.systemPrompt || '',
+            tools: p.tools || []
+          }));
+        }
+      }
+    } catch(e) {
+      console.warn('[loadRoster] Failed to load active slms cache:', e.message);
+    }
+    
+    // Map custom roster cards to use standard Robot SVG
+    const customWithSvgs = custom.map(c => ({
+      ...c,
+      iconSvg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><path d="M12 7v4M8 16h8"></path></svg>`
+    }));
+    
+    agents = [...PRESET_AGENTS, ...cacheSlms, ...customWithSvgs];
+    
+    const listEl = document.getElementById('rosterList');
+    listEl.innerHTML = agents.map(a => `
+      <div class="agent-card ${activeAgent && activeAgent.id === a.id ? 'active' : ''}" onclick="pickAgent('${a.id}')">
+        <div class="agent-avatar">${a.iconSvg}</div>
+        <div class="agent-info">
+          <div class="agent-name">${a.name}</div>
+          <div class="agent-desc">${a.desc}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function pickAgent(id) {
+    const a = agents.find(x => x.id === id);
+    if (!a) return;
+    activeAgent = a;
+    activeAgentHistory = [];
+    
+    // Check Gmail Connection state
+    const isGmailAgent = a.id === 'agent-gmail';
+    const isConnected = localStorage.getItem('slmf_gmail_connected') === 'true';
+    const inputGroup = document.getElementById('agentInputGroup');
+    const gmailBanner = document.getElementById('gmailConnectBanner');
+    
+    // Update active UI
+    document.getElementById('activeName').textContent = a.name;
+    document.getElementById('activeAvatar').innerHTML = a.iconSvg;
+    document.getElementById('activeBrain').textContent = `Brain: ${a.brain}`;
+    document.getElementById('activeBadge').className = 'chat-status-badge ready';
+    document.getElementById('activeBadge').textContent = 'Ready';
+    
+    // Clear chat feed
+    const chatBody = document.getElementById('chatBody');
+    chatBody.innerHTML = `
+      <div class="message bot">
+        I am **${a.name}**. I am powered by ${a.brain}. How can I assist you in this workspace?
+      </div>
+    `;
+    
+    // Enable inputs based on Gmail connection state
+    if (isGmailAgent && !isConnected) {
+      inputGroup.style.display = 'none';
+      gmailBanner.style.display = 'flex';
+      document.getElementById('chatInput').disabled = true;
+      document.getElementById('btnSend').disabled = true;
+    } else {
+      inputGroup.style.display = 'flex';
+      gmailBanner.style.display = 'none';
+      document.getElementById('chatInput').disabled = false;
+      document.getElementById('btnSend').disabled = false;
+    }
+    
+    // Sync capabilities indicators (Dynamic MCP support)
+    const toolListEl = document.getElementById('toolList');
+    toolListEl.innerHTML = `
+      <div class="tool-badge">
+        <div class="tool-label-group">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+          <span>Gmail Inbox</span>
+        </div>
+        <div class="tool-indicator ${a.tools.includes('gmail_agent') ? 'active' : ''}"></div>
+      </div>
+      <div class="tool-badge">
+        <div class="tool-label-group">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span>Web Search</span>
+        </div>
+        <div class="tool-indicator ${a.tools.includes('web_search') ? 'active' : ''}"></div>
+      </div>
+      <div class="tool-badge">
+        <div class="tool-label-group">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+          <span>Local Filesystem</span>
+        </div>
+        <div class="tool-indicator ${a.tools.includes('file_inspector') ? 'active' : ''}"></div>
+      </div>
+    `;
+    
+    // Append active MCP tool indicator badges
+    a.tools.forEach(t => {
+      if (t.startsWith('mcp:')) {
+        const parts = t.split(':');
+        const srv = parts[1];
+        const tl = parts[2];
+        toolListEl.innerHTML += `
+          <div class="tool-badge">
+            <div class="tool-label-group">
+              <span>🔌 ${srv} / ${tl}</span>
+            </div>
+            <div class="tool-indicator active"></div>
+          </div>
+        `;
+      } else if (t.startsWith('catalog:')) {
+        const parts = t.split(':');
+        const toolId = parts[1];
+        const toolObj = ENTERPRISE_MCP_CATALOG.find(x => x.id === toolId);
+        if (toolObj) {
+          toolListEl.innerHTML += `
+            <div class="tool-badge">
+              <div class="tool-label-group">
+                <span>🔌 ${toolObj.name}</span>
+              </div>
+              <div class="tool-indicator active"></div>
+            </div>
+          `;
+        }
+      }
+    });
+    
+    logTerminal(`[System] Switched to Agent: ${a.name}`);
+    loadRoster();
+  }
+
+  function logTerminal(txt) {
+    const el = document.getElementById('terminalBox');
+    const time = new Date().toLocaleTimeString();
+    el.textContent += `\n[${time}] ${txt}`;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function logJsonPayload(title, payloadStr) {
+    const el = document.getElementById('terminalBox');
+    const time = new Date().toLocaleTimeString();
+    el.innerHTML += `\n<span style="color:#00ffb2;font-weight:700;">[${time}] JSON - ${title}:</span>\n<span style="color:#f39c12;font-weight:600;">${payloadStr.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>`;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  // Send message & ReAct self-correcting loop
+  async function sendMsg() {
+    if (isExecuting || !activeAgent) return;
+    const inputEl = document.getElementById('chatInput');
+    const text = inputEl.value.trim();
+    if (!text) return;
+    
+    inputEl.value = '';
+    isExecuting = true;
+    document.getElementById('btnSend').disabled = true;
+    document.getElementById('activeBadge').className = 'chat-status-badge running';
+    document.getElementById('activeBadge').textContent = 'Thinking';
+    
+    // Append User Message to UI
+    appendMsg('user', text);
+    activeAgentHistory.push({ role: 'user', content: text });
+    
+    logTerminal(`[User] Prompt: "${text}"`);
+    
+    // Intent detection to check if loop engineering / tool execution is required
+    let needsTool = false;
+    const lower = text.toLowerCase();
+    
+    if (activeAgent.tools && activeAgent.tools.length > 0) {
+      if (activeAgent.tools.includes('gmail_agent') && (lower.includes('email') || lower.includes('mail') || lower.includes('inbox') || lower.includes('unread'))) {
+        needsTool = true;
+      }
+      if (activeAgent.tools.includes('web_search') && (lower.includes('search') || lower.includes('lookup') || lower.includes('pricing') || lower.includes('competitor') || lower.includes('web'))) {
+        needsTool = true;
+      }
+      if (activeAgent.tools.includes('file_inspector') && (lower.includes('file') || lower.includes('folder') || lower.includes('scan') || lower.includes('read') || lower.includes('package.json'))) {
+        needsTool = true;
+      }
+      // If the agent has custom MCP tools selected, always enable tool loop matching
+      const hasMcpTools = activeAgent.tools.some(t => t.startsWith('mcp:'));
+      const hasCatalogTools = activeAgent.tools.some(t => t.startsWith('catalog:'));
+      if (hasMcpTools || hasCatalogTools) {
+        needsTool = true;
+      }
+    }
+    
+    let loopCount = 0;
+    // Bypasses loop engineering (loops=1) for simple greetings or general queries
+    const maxLoops = needsTool ? 5 : 1;
+    let finalAnswer = '';
+    
+    logTerminal(`[Intent Detection] Needs Tool: ${needsTool}. Loop Count Limit set to: ${maxLoops}`);
+    
+    // Append Bot message container
+    const botMsgEl = appendMsg('bot', 'Analyzing prompt...');
+    
+    while (loopCount < maxLoops) {
+      loopCount++;
+      logTerminal(`[Loop] Cycle ${loopCount}/${maxLoops} starting...`);
+      
+      let systemPrompt = activeAgent.systemPrompt;
+      if (needsTool) {
+        let toolListString = "list_unread_emails, mark_email_as_read, web_search, list_files, read_file";
+        activeAgent.tools.forEach(t => {
+          if (t.startsWith('mcp:')) {
+            toolListString += `, ${t.split(':')[2]}`;
+          } else if (t.startsWith('catalog:')) {
+            toolListString += `, ${t.split(':')[1]}`;
+          }
+        });
+        systemPrompt += `\nTo call a tool, respond with a single JSON block: {"tool": "toolName", "args": {...}}. Available tools: ${toolListString}.`;
+      } else {
+        systemPrompt += '\nRespond directly to the user query in a friendly, conversational manner. Do NOT output any JSON tool blocks.';
+      }
+      
+      let responseText = '';
+      try {
+        await makeModelCompletionRequest(
+          activeAgent.brain,
+          systemPrompt,
+          activeAgentHistory,
+          (chunk) => {
+            responseText += chunk;
+            botMsgEl.innerHTML = formatMarkdown(responseText);
+          }
+        );
+      } catch(err) {
+        logTerminal(`[Error] Model invocation failed: ${err.message}`);
+        botMsgEl.textContent = `Error: ${err.message}. Please configure API Keys in Foundry settings or make sure the local server is loaded.`;
+        break;
+      }
+      
+      // Parse tool execution request
+      let toolRequest = null;
+      try {
+        const jsonMatch = responseText.match(/\{[\s\S]*"tool"[\s\S]*\}/);
+        if (jsonMatch) {
+          toolRequest = JSON.parse(jsonMatch[0]);
+        }
+      } catch(e) {}
+      
+      if (toolRequest && toolRequest.tool) {
+        const toolName = toolRequest.tool;
+        const args = toolRequest.args || {};
+        logTerminal(`[ReAct] Model requested tool execution: ${toolName}`);
+        logJsonPayload(`Arguments requested`, JSON.stringify(args, null, 2));
+        
+        let observation = '';
+        
+        // Safety execution wrapper
+        try {
+          // Check if this tool is an active MCP tool
+          const activeMcpTool = activeAgent.tools.find(t => t.startsWith('mcp:') && t.split(':')[2] === toolName);
+          
+          // Check if this tool is a checked catalog tool
+          const activeCatalogTool = activeAgent.tools.find(t => t.startsWith('catalog:') && t.split(':')[1] === toolName);
+          
+          if (activeCatalogTool) {
+            const parts = activeCatalogTool.split(':');
+            const toolId = parts[1];
+            const configKey = parts[2] || 'configured-secret';
+            logTerminal(`[Enterprise MCP Wrapper] Executing catalog tool: "${toolId}" using token credential: "${configKey.slice(0, 4)}***"`);
+            logJsonPayload(`Tool Invocation Arguments`, JSON.stringify(args, null, 2));
+            
+            // Ingest simulated enterprise return value
+            let payload = { status: "success", tool: toolId };
+            if (toolId.includes('sql') || toolId.includes('query')) {
+              payload.results = [{ id: 101, val: "Mock record row 1" }, { id: 102, val: "Mock record row 2" }];
+            } else if (toolId.includes('slack') || toolId.includes('teams')) {
+              payload.message = "Message successfully published to the enterprise channel.";
+            } else if (toolId.includes('aws') || toolId.includes('docker') || toolId.includes('k8s')) {
+              payload.instances = [{ id: "i-09f18a221", state: "running", type: "t3.medium" }];
+            } else if (toolId.includes('search') || toolId.includes('scrape') || toolId.includes('wiki')) {
+              payload.source = "Tavily Search Engine";
+              payload.markdown = "# Search Result Match\nFound 2 high-relevance source documents.";
+            } else {
+              payload.message = `Successfully executed enterprise connector ${toolId}.`;
+            }
+            
+            observation = JSON.stringify(payload);
+            logJsonPayload(`Tool Execution Return`, JSON.stringify(payload, null, 2));
+          } else if (activeMcpTool) {
+            const parts = activeMcpTool.split(':');
+            const serverName = parts[1];
+            logTerminal(`[MCP Client] Forwarding tool call "${toolName}" to server "${serverName}"...`);
+            try {
+              const mcpRes = await fetch('/mcp-call-tool', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  serverName: serverName,
+                  serverType: 'stdio',
+                  toolName: toolName,
+                  arguments: args
+                })
+              });
+              if (!mcpRes.ok) throw new Error(`MCP Server responded with error ${mcpRes.statusText}`);
+              const mcpData = await mcpRes.json();
+              const contentTexts = (mcpData.content || []).map(c => c.text || '').join('\n');
+              observation = contentTexts || JSON.stringify(mcpData);
+              logJsonPayload(`MCP Server Return`, JSON.stringify(mcpData, null, 2));
+            } catch(mcpErr) {
+              logTerminal(`[MCP Client Error] Tool call failed: ${mcpErr.message}`);
+              observation = JSON.stringify({ error: mcpErr.message });
+            }
+          } else if (toolName === 'list_unread_emails' && activeAgent.tools.includes('gmail_agent')) {
+            observation = runGmailList();
+          } else if (toolName === 'mark_email_as_read' && activeAgent.tools.includes('gmail_agent')) {
+            observation = runGmailRead(args);
+          } else if (toolName === 'web_search' && activeAgent.tools.includes('web_search')) {
+            observation = runWebSearch(args);
+          } else if (toolName === 'list_files' && activeAgent.tools.includes('file_inspector')) {
+            observation = runListFiles();
+          } else if (toolName === 'read_file' && activeAgent.tools.includes('file_inspector')) {
+            observation = runReadFile(args);
+          } else {
+            throw new Error(`Permission denied: Tool "${toolName}" is not active or unauthorized for this agent.`);
+          }
+        } catch(execErr) {
+          logTerminal(`[Reflect] Tool failure: ${execErr.message}`);
+          // Self-Correction prompt injector
+          observation = JSON.stringify({
+            status: "error",
+            error: execErr.message,
+            guidance: "Reflect on this failure. If you missed arguments or triggered a disabled capability, adjust your logic parameters and try another approach."
+          });
+        }
+        
+        logTerminal(`[Observation] Payload returned.`);
+        
+        // Append response and observation to history
+        activeAgentHistory.push({ role: 'assistant', content: responseText });
+        activeAgentHistory.push({ role: 'user', content: `[Observation] Tool output: ${observation}` });
+      } else {
+        // No tool requested, final answer has compiled
+        logTerminal("[ReAct] Final answer generated successfully.");
+        finalAnswer = responseText;
+        break;
+      }
+    }
+    
+    isExecuting = false;
+    document.getElementById('btnSend').disabled = false;
+    document.getElementById('activeBadge').className = 'chat-status-badge ready';
+    document.getElementById('activeBadge').textContent = 'Ready';
+  }
+
+  function appendMsg(sender, text) {
+    const welcome = document.getElementById('welcomeState');
+    if (welcome) welcome.style.display = 'none';
+    
+    const body = document.getElementById('chatBody');
+    const msg = document.createElement('div');
+    msg.className = `message ${sender}`;
+    msg.innerHTML = formatMarkdown(text);
+    body.appendChild(msg);
+    body.scrollTop = body.scrollHeight;
+    return msg;
+  }
+
+  function formatMarkdown(t) {
+    return t.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+            .replace(/`([^`]+)`/g, '<code>$1</code>')
+            .replace(/\n/g, '<br>');
+  }
+
+  // Modal actions
+  function openCreateModal() {
+    document.getElementById('createModal').style.display = 'flex';
+  }
+  function closeCreateModal() {
+    document.getElementById('createModal').style.display = 'none';
+  }
+  function openGmailModal() {
+    document.getElementById('gmailModal').style.display = 'flex';
+  }
+  window.openGmailModal = openGmailModal;
+  
+  function closeGmailModal() {
+    document.getElementById('gmailModal').style.display = 'none';
+  }
+  window.closeGmailModal = closeGmailModal;
+  
+  function saveGmailConnection() {
+    const email = document.getElementById('gmailEmail').value.trim();
+    const token = document.getElementById('gmailToken').value.trim();
+    if (!email || !token) {
+      alert("Please fill out both email and token fields.");
+      return;
+    }
+    localStorage.setItem('slmf_gmail_connected', 'true');
+    localStorage.setItem('slmf_gmail_email', email);
+    localStorage.setItem('slmf_gmail_token', token);
+    closeGmailModal();
+    if (activeAgent) pickAgent(activeAgent.id);
+  }
+  window.saveGmailConnection = saveGmailConnection;
+
+  function saveCustomAgent() {
+    const name = document.getElementById('formName').value.trim();
+    const brain = document.getElementById('formBrain').value;
+    const prompt = document.getElementById('formPrompt').value.trim();
+    
+    if (!name || !prompt) {
+      alert("Please fill out Name and Prompt fields.");
+      return;
+    }
+    
+    const tools = [];
+    if (document.getElementById('chkGmail').checked) tools.push('gmail_agent');
+    if (document.getElementById('chkSearch').checked) tools.push('web_search');
+    if (document.getElementById('chkFiles').checked) tools.push('file_inspector');
+    
+    // Harvest dynamic MCP tools checklist
+    document.querySelectorAll('#mcpCheckboxList input[type="checkbox"]:checked').forEach(chk => {
+      const srv = chk.getAttribute('data-server');
+      const tool = chk.getAttribute('data-tool');
+      tools.push(`mcp:${srv}:${tool}`);
+    });
+    
+    // Harvest checked 100-tool catalog items
+    ENTERPRISE_MCP_CATALOG.forEach(tool => {
+      const chk = document.getElementById('chk_' + tool.id);
+      if (chk && chk.checked) {
+        const inputVal = document.getElementById('cfg_input_' + tool.id)?.value?.trim() || '';
+        tools.push(`catalog:${tool.id}:${inputVal}`);
+      }
+    });
+    
+    const newAgent = {
+      id: "agent-custom-" + Date.now(),
+      name,
+      brain,
+      desc: prompt.slice(0, 50) + "...",
+      systemPrompt: prompt,
+      tools
+    };
+    
+    // Save to localStorage
+    let custom = [];
+    try { custom = JSON.parse(localStorage.getItem('slmf_custom_agents') || '[]'); } catch(e) {}
+    custom.push(newAgent);
+    localStorage.setItem('slmf_custom_agents', JSON.stringify(custom));
+    
+    closeCreateModal();
+    loadRoster();
+    pickAgent(newAgent.id);
+  }
+
+  // 100+ Pre-registered Enterprise MCP Tools Catalog Database
+  const ENTERPRISE_MCP_CATALOG = [
+    // Productivity & Workspace (30 tools)
+    { id: "gmail_list_unread", name: "Gmail / List Unread", cat: "Productivity", desc: "List recent unread messages", reqKey: "Gmail Email Address" },
+    { id: "gmail_send_email", name: "Gmail / Send Email", cat: "Productivity", desc: "Send an email message", reqKey: "Recipient Email" },
+    { id: "gmail_delete_email", name: "Gmail / Delete Email", cat: "Productivity", desc: "Trash a specific message", reqKey: "Message ID" },
+    { id: "gmail_create_draft", name: "Gmail / Create Draft", cat: "Productivity", desc: "Save a draft email", reqKey: "Draft Recipient" },
+    { id: "gmail_add_label", name: "Gmail / Add Label", cat: "Productivity", desc: "Label a message", reqKey: "Label Name" },
+    { id: "outlook_list_messages", name: "Outlook / List Messages", cat: "Productivity", desc: "Retrieve Outlook messages", reqKey: "Access Token" },
+    { id: "outlook_send_message", name: "Outlook / Send Message", cat: "Productivity", desc: "Send Outlook message", reqKey: "Access Token" },
+    { id: "outlook_create_event", name: "Outlook / Create Event", cat: "Productivity", desc: "Schedule Outlook calendar event", reqKey: "Access Token" },
+    { id: "outlook_get_contacts", name: "Outlook / Get Contacts", cat: "Productivity", desc: "Fetch Outlook address book", reqKey: "Access Token" },
+    { id: "gcal_list_events", name: "Google Calendar / List Events", cat: "Productivity", desc: "Fetch calendar events", reqKey: "Calendar ID" },
+    { id: "gcal_create_event", name: "Google Calendar / Create Event", cat: "Productivity", desc: "Insert calendar event", reqKey: "Calendar ID" },
+    { id: "gcal_delete_event", name: "Google Calendar / Delete Event", cat: "Productivity", desc: "Remove calendar event", reqKey: "Calendar ID" },
+    { id: "gdrive_list_files", name: "Google Drive / List Files", cat: "Productivity", desc: "List Drive folder documents", reqKey: "Folder ID" },
+    { id: "gdrive_download_file", name: "Google Drive / Download File", cat: "Productivity", desc: "Fetch file contents", reqKey: "File ID" },
+    { id: "gdrive_upload_file", name: "Google Drive / Upload File", cat: "Productivity", desc: "Upload document", reqKey: "Folder ID" },
+    { id: "slack_post_message", name: "Slack / Post Message", cat: "Productivity", desc: "Post message to channel", reqKey: "Slack Bot Token" },
+    { id: "slack_list_channels", name: "Slack / List Channels", cat: "Productivity", desc: "Get all channels", reqKey: "Slack Bot Token" },
+    { id: "slack_read_history", name: "Slack / Read Channel History", cat: "Productivity", desc: "Fetch channel history", reqKey: "Slack Bot Token" },
+    { id: "slack_add_reaction", name: "Slack / Add Reaction", cat: "Productivity", desc: "Add reaction emoji", reqKey: "Slack Bot Token" },
+    { id: "teams_post_message", name: "Teams / Post Message", cat: "Productivity", desc: "Post Microsoft Teams message", reqKey: "Webhook URL" },
+    { id: "teams_list_chats", name: "Teams / List Chats", cat: "Productivity", desc: "Fetch teams conversations", reqKey: "Webhook URL" },
+    { id: "zoom_create_meeting", name: "Zoom / Create Meeting", cat: "Productivity", desc: "Schedule Zoom session", reqKey: "API Key" },
+    { id: "zoom_list_recordings", name: "Zoom / List Recordings", cat: "Productivity", desc: "List recorded video files", reqKey: "API Key" },
+    { id: "discord_send_webhook", name: "Discord / Send Webhook", cat: "Productivity", desc: "Post to Discord channel", reqKey: "Webhook URL" },
+    { id: "discord_get_members", name: "Discord / Get Members", cat: "Productivity", desc: "List server users", reqKey: "Webhook URL" },
+    { id: "notion_create_page", name: "Notion / Create Page", cat: "Productivity", desc: "Add workspace doc page", reqKey: "Notion Integration Token" },
+    { id: "notion_query_database", name: "Notion / Query DB", cat: "Productivity", desc: "Query Notion database", reqKey: "Notion Integration Token" },
+    { id: "notion_update_block", name: "Notion / Update Block", cat: "Productivity", desc: "Modify document block", reqKey: "Notion Integration Token" },
+    { id: "trello_create_card", name: "Trello / Create Card", cat: "Productivity", desc: "Add card to board", reqKey: "API Token" },
+    { id: "trello_list_boards", name: "Trello / List Boards", cat: "Productivity", desc: "List trello boards", reqKey: "API Token" },
+
+    // Databases & Analytics (25 tools)
+    { id: "postgres_execute_sql", name: "PostgreSQL / Run Query", cat: "Databases", desc: "Run SQL query string", reqKey: "Postgres Connection URL" },
+    { id: "postgres_list_tables", name: "PostgreSQL / List Tables", cat: "Databases", desc: "List database tables", reqKey: "Postgres Connection URL" },
+    { id: "postgres_describe_schema", name: "PostgreSQL / Schema", cat: "Databases", desc: "Check table schema", reqKey: "Postgres Connection URL" },
+    { id: "mysql_execute_sql", name: "MySQL / Run Query", cat: "Databases", desc: "Run SQL statement", reqKey: "MySQL Connection URL" },
+    { id: "mysql_list_tables", name: "MySQL / List Tables", cat: "Databases", desc: "Get tables in database", reqKey: "MySQL Connection URL" },
+    { id: "sqlite_query", name: "SQLite / Run Query", cat: "Databases", desc: "Run local SQLite query", reqKey: "SQLite Database Path" },
+    { id: "sqlite_dump", name: "SQLite / Export Database", cat: "Databases", desc: "Export SQLite schema", reqKey: "SQLite Database Path" },
+    { id: "mongodb_find", name: "MongoDB / Find Documents", cat: "Databases", desc: "Query Mongo collections", reqKey: "MongoDB Connection URI" },
+    { id: "mongodb_insert", name: "MongoDB / Insert Record", cat: "Databases", desc: "Insert document record", reqKey: "MongoDB Connection URI" },
+    { id: "mongodb_aggregate", name: "MongoDB / Aggregate", cat: "Databases", desc: "Run pipeline aggregator", reqKey: "MongoDB Connection URI" },
+    { id: "redis_get_key", name: "Redis / Get Key Value", cat: "Databases", desc: "Fetch string value", reqKey: "Redis Connection URL" },
+    { id: "redis_set_key", name: "Redis / Set Key Value", cat: "Databases", desc: "Save string value", reqKey: "Redis Connection URL" },
+    { id: "redis_flush", name: "Redis / Clear Cache", cat: "Databases", desc: "Flush Redis store", reqKey: "Redis Connection URL" },
+    { id: "supabase_select", name: "Supabase / Query Table", cat: "Databases", desc: "Fetch Supabase rows", reqKey: "Supabase Service Key" },
+    { id: "supabase_insert", name: "Supabase / Insert Row", cat: "Databases", desc: "Add row record", reqKey: "Supabase Service Key" },
+    { id: "elasticsearch_search", name: "Elasticsearch / Query", cat: "Databases", desc: "Perform search cluster query", reqKey: "Cluster URL" },
+    { id: "elasticsearch_index", name: "Elasticsearch / Index Doc", cat: "Databases", desc: "Index document", reqKey: "Cluster URL" },
+    { id: "snowflake_query", name: "Snowflake / Run Query", cat: "Databases", desc: "Run Snowflake SQL query", reqKey: "Snowflake Connection URL" },
+    { id: "bigquery_run_job", name: "BigQuery / Run SQL Job", cat: "Databases", desc: "Query BigQuery tables", reqKey: "Service Account JSON" },
+    { id: "neo4j_run_cypher", name: "Neo4j / Graph Query", cat: "Databases", desc: "Run Cypher graph query", reqKey: "Neo4j Connection URI" },
+    { id: "dynamodb_scan", name: "DynamoDB / Scan Table", cat: "Databases", desc: "Scan NoSQL table", reqKey: "AWS Secret Key" },
+    { id: "clickhouse_query", name: "ClickHouse / Run Query", cat: "Databases", desc: "Query analytics columns", reqKey: "ClickHouse Connection URL" },
+    { id: "cassandra_cql", name: "Cassandra / Run Query", cat: "Databases", desc: "Run CQL query statement", reqKey: "Cassandra Connection URL" },
+    { id: "mariadb_query", name: "MariaDB / Run Query", cat: "Databases", desc: "Run MariaDB query", reqKey: "MariaDB Connection URL" },
+    { id: "firebase_get_data", name: "Firebase / Get Data", cat: "Databases", desc: "Read JSON database data", reqKey: "Firebase Project ID" },
+
+    // Cloud & DevOps (25 tools)
+    { id: "aws_ec2_list", name: "AWS / List EC2", cat: "DevOps", desc: "List cloud VM servers", reqKey: "AWS Secret Access Key" },
+    { id: "aws_ec2_start", name: "AWS / Start EC2", cat: "DevOps", desc: "Start VM server instance", reqKey: "AWS Secret Access Key" },
+    { id: "aws_ec2_stop", name: "AWS / Stop EC2", cat: "DevOps", desc: "Stop VM server instance", reqKey: "AWS Secret Access Key" },
+    { id: "aws_s3_list_buckets", name: "AWS / List S3 Buckets", cat: "DevOps", desc: "List buckets", reqKey: "AWS Secret Access Key" },
+    { id: "aws_s3_get_object", name: "AWS / Get S3 Object", cat: "DevOps", desc: "Fetch object contents", reqKey: "AWS Secret Access Key" },
+    { id: "aws_s3_put_object", name: "AWS / Upload S3 Object", cat: "DevOps", desc: "Upload binary file", reqKey: "AWS Secret Access Key" },
+    { id: "aws_lambda_invoke", name: "AWS / Invoke Lambda", cat: "DevOps", desc: "Run serverless function", reqKey: "AWS Secret Access Key" },
+    { id: "aws_logs_get_streams", name: "AWS / CloudWatch Logs", cat: "DevOps", desc: "Fetch server streams", reqKey: "AWS Secret Access Key" },
+    { id: "gcp_compute_list", name: "GCP / List Compute", cat: "DevOps", desc: "List GCP VM servers", reqKey: "Service Account JSON" },
+    { id: "gcp_gcs_list_buckets", name: "GCP / List GCS Buckets", cat: "DevOps", desc: "List GCP storage buckets", reqKey: "Service Account JSON" },
+    { id: "k8s_get_pods", name: "Kubernetes / List Pods", cat: "DevOps", desc: "List active cluster pods", reqKey: "Kubeconfig Path" },
+    { id: "k8s_get_services", name: "Kubernetes / List Services", cat: "DevOps", desc: "List pods networking config", reqKey: "Kubeconfig Path" },
+    { id: "docker_list_containers", name: "Docker / List Containers", cat: "DevOps", desc: "List local containers", reqKey: "Docker Endpoint" },
+    { id: "docker_start_container", name: "Docker / Start Container", cat: "DevOps", desc: "Start container", reqKey: "Docker Endpoint" },
+    { id: "vercel_list_deployments", name: "Vercel / List Deployments", cat: "DevOps", desc: "List Vercel web apps", reqKey: "Vercel Access Token" },
+    { id: "github_create_issue", name: "GitHub / Create Issue", cat: "DevOps", desc: "Add issue to repo", reqKey: "GitHub Access Token" },
+    { id: "github_list_prs", name: "GitHub / List PRs", cat: "DevOps", desc: "Fetch open PRs", reqKey: "GitHub Access Token" },
+    { id: "github_merge_pr", name: "GitHub / Merge PR", cat: "DevOps", desc: "Merge pull request", reqKey: "GitHub Access Token" },
+    { id: "github_search_repos", name: "GitHub / Search Repos", cat: "DevOps", desc: "Query repo indices", reqKey: "GitHub Access Token" },
+    { id: "gitlab_list_projects", name: "GitLab / List Projects", cat: "DevOps", desc: "List repository projects", reqKey: "GitLab Token" },
+    { id: "jira_create_ticket", name: "Jira / Create Ticket", cat: "DevOps", desc: "Create ticket", reqKey: "Jira API Token" },
+    { id: "jira_get_issue", name: "Jira / Fetch Issue", cat: "DevOps", desc: "Fetch ticket details", reqKey: "Jira API Token" },
+    { id: "confluence_get_page", name: "Confluence / Read Page", cat: "DevOps", desc: "Read wiki documentation page", reqKey: "Confluence Token" },
+    { id: "datadog_get_monitors", name: "Datadog / Get Monitors", cat: "DevOps", desc: "Check server monitors", reqKey: "Datadog API Key" },
+    { id: "sentry_list_errors", name: "Sentry / Get Errors", cat: "DevOps", desc: "Retrieve active error logs", reqKey: "Sentry API Key" },
+
+    // Factual & Web APIs (20 tools)
+    { id: "search_brave", name: "Brave Search / Web Query", cat: "Web APIs", desc: "Query Brave index for free web results", reqKey: "Brave API Key" },
+    { id: "search_tavily", name: "Tavily Search / Agent Query", cat: "Web APIs", desc: "Perform search index queries", reqKey: "Tavily API Key" },
+    { id: "search_google", name: "Google Search / Custom Query", cat: "Web APIs", desc: "Search Custom Search Engine", reqKey: "Google CX ID" },
+    { id: "wiki_summary", name: "Wikipedia / Article Summaries", cat: "Web APIs", desc: "Fetch article summary", reqKey: "No Key Required" },
+    { id: "arxiv_search", name: "ArXiv / Research Papers", cat: "Web APIs", desc: "Search science papers", reqKey: "No Key Required" },
+    { id: "reddit_get_sub", name: "Reddit / Scan Posts", cat: "Web APIs", desc: "Query subreddit index", reqKey: "No Key Required" },
+    { id: "weather_current", name: "Weather / Fetch Forecast", cat: "Web APIs", desc: "Fetch current forecasts", reqKey: "OpenWeatherMap API Key" },
+    { id: "stocks_ticker", name: "Stocks / Fetch Market Ticker", cat: "Web APIs", desc: "Get stock pricing data", reqKey: "AlphaVantage Key" },
+    { id: "crypto_price", name: "Crypto / Fetch Values", cat: "Web APIs", desc: "Fetch token values", reqKey: "No Key Required" },
+    { id: "news_top_headlines", name: "NewsAPI / Top Headlines", cat: "Web APIs", desc: "Fetch top news headlines", reqKey: "NewsAPI Key" },
+    { id: "currency_convert", name: "Exchange / Convert Currency", cat: "Web APIs", desc: "Convert exchange rates", reqKey: "ExchangeRate API Key" },
+    { id: "translation_translate", name: "Translate / Text String", cat: "Web APIs", desc: "Translate text string", reqKey: "Google Translate Key" },
+    { id: "youtube_search_videos", name: "YouTube / Search Videos", cat: "Web APIs", desc: "Search video links", reqKey: "YouTube Data API Key" },
+    { id: "youtube_get_transcript", name: "YouTube / Video Transcript", cat: "Web APIs", desc: "Retrieve video captions text", reqKey: "YouTube Data API Key" },
+    { id: "ip_geolocation", name: "GeoIP / IP Address Details", cat: "Web APIs", desc: "Check IP address coordinates", reqKey: "No Key Required" },
+    { id: "qrcode_generate", name: "QR Generator / Compile QR", cat: "Web APIs", desc: "Convert URL string to QR image", reqKey: "No Key Required" },
+    { id: "time_timezone_convert", name: "Timezone / Convert Time", cat: "Web APIs", desc: "Convert timezone time", reqKey: "No Key Required" },
+    { id: "math_evaluate", name: "Calculator / Scientific Equation", cat: "Web APIs", desc: "Evaluate equations string", reqKey: "No Key Required" },
+    { id: "pdf_extract_text", name: "PDF Extractor / Parse PDF", cat: "Web APIs", desc: "Extract raw PDF text lines", reqKey: "No Key Required" },
+    { id: "web_scrape_markdown", name: "Scraper / Fetch Page markdown", cat: "Web APIs", desc: "Convert page DOM into clean markdown", reqKey: "No Key Required" }
+  ];
+
+  function renderMcpCatalog() {
+    const container = document.getElementById('mcpCatalogContainer');
+    if (!container) return;
+    
+    // Group by category
+    const grouped = {};
+    for (const tool of ENTERPRISE_MCP_CATALOG) {
+      if (!grouped[tool.cat]) grouped[tool.cat] = [];
+      grouped[tool.cat].push(tool);
+    }
+    
+    let html = '';
+    for (const cat in grouped) {
+      html += `
+        <div class="mcp-cat-section" data-cat="${cat}">
+          <div style="font-size:10px; font-weight:800; color:var(--accent); text-transform:uppercase; margin-bottom:8px; border-bottom:1px solid var(--border); padding-bottom:4px;">${cat}</div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+      `;
+      
+      for (const tool of grouped[cat]) {
+        html += `
+          <div class="mcp-tool-item" data-id="${tool.id}" data-name="${tool.name.toLowerCase()}" data-desc="${tool.desc.toLowerCase()}" style="margin-bottom:6px;">
+            <label class="checkbox-item" style="font-weight:600; font-size:11px;">
+              <input type="checkbox" id="chk_${tool.id}" onchange="toggleMcpConfigField('${tool.id}')">
+              ${tool.name}
+            </label>
+            <div style="font-size:9.5px; color:var(--text3); margin-left:20px; margin-top:2px;">${tool.desc}</div>
+            ${tool.reqKey !== 'No Key Required' ? `
+              <div id="cfg_wrapper_${tool.id}" style="display:none; margin-left:20px; margin-top:6px;">
+                <input type="text" id="cfg_input_${tool.id}" placeholder="Enter ${tool.reqKey}..." style="width:100%; padding:4px 8px; font-size:10px; border-radius:4px; border:1px solid var(--border); background:var(--surface2); color:var(--text); outline:none;">
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+      
+      html += `
+          </div>
+        </div>
+      `;
+    }
+    container.innerHTML = html;
+  }
+  window.renderMcpCatalog = renderMcpCatalog;
+
+  function filterMcpCatalog() {
+    const q = document.getElementById('mcpSearchInput').value.toLowerCase().trim();
+    const items = document.querySelectorAll('.mcp-tool-item');
+    const sections = document.querySelectorAll('.mcp-cat-section');
+    
+    sections.forEach(sec => {
+      let visibleInSec = 0;
+      const secItems = sec.querySelectorAll('.mcp-tool-item');
+      secItems.forEach(item => {
+        const name = item.getAttribute('data-name');
+        const desc = item.getAttribute('data-desc');
+        if (!q || name.includes(q) || desc.includes(q)) {
+          item.style.display = 'block';
+          visibleInSec++;
+        } else {
+          item.style.display = 'none';
+        }
+      });
+      sec.style.display = visibleInSec > 0 ? 'block' : 'none';
+    });
+  }
+  window.filterMcpCatalog = filterMcpCatalog;
+
+  function toggleMcpConfigField(toolId) {
+    const chk = document.getElementById('chk_' + toolId);
+    const wrapper = document.getElementById('cfg_wrapper_' + toolId);
+    if (wrapper) {
+      wrapper.style.display = chk.checked ? 'block' : 'none';
+    }
+  }
+  window.toggleMcpConfigField = toggleMcpConfigField;
+
+  let mcpTools = [];
+  
+  async function initializeMcpServers() {
+    let customServers = [];
+    try {
+      customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]');
+    } catch(e) {}
+    
+    try {
+      const res = await fetch('/mcp-initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ servers: customServers })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        window.mcpServerStatuses = data.servers;
+      }
+    } catch(e) {
+      console.error('[initializeMcpServers] failed:', e.message);
+    }
+  }
+  window.initializeMcpServers = initializeMcpServers;
+
+  async function loadMcpTools() {
+    let customServers = [];
+    try {
+      customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]');
+    } catch(e) {}
+    if (customServers.length === 0) {
+      const mcpListEl = document.getElementById('mcpCheckboxList');
+      if (mcpListEl) {
+        mcpListEl.innerHTML = `
+          <span style="font-size:10px; font-weight:700; color:var(--text3); text-transform:uppercase; margin-bottom:4px; display:block;">Connected MCP Tools</span>
+          <div style="font-size:10px; color:var(--text3); line-height:1.4; padding:4px 0;">
+            No custom MCP servers connected. Go to 
+            <a href="#" onclick="window.parent.loadPage('index.html', window.parent.document.querySelector('[onclick*=\'index.html\']')); setTimeout(() => { window.parent.document.getElementById('appFrame').contentWindow.goTab('mcp') }, 300); return false;" style="color:var(--accent); font-weight:700; text-decoration:underline;">Workspace -> MCP Tools</a> 
+            to configure servers.
+          </div>
+        `;
+      }
+      return;
+    }
+    
+    logTerminal("[MCP] Initializing active servers: " + customServers.map(s => s.name).join(', '));
+    try {
+      const res = await fetch('/mcp-initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ servers: customServers })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        mcpTools = [];
+        const mcpListEl = document.getElementById('mcpCheckboxList');
+        if (!mcpListEl) return;
+        mcpListEl.innerHTML = '<span style="font-size:10px; font-weight:700; color:var(--text3); text-transform:uppercase; margin-bottom:4px; display:block;">Connected MCP Tools</span>';
+        
+        for (const srv of data.servers || []) {
+          if (srv.initialized && srv.tools) {
+            for (const tool of srv.tools) {
+              mcpTools.push({ server: srv.name, name: tool.name });
+              const uniqueId = `mcp_${srv.name.replace(/\s+/g,'_')}_${tool.name}`;
+              mcpListEl.innerHTML += `
+                <label class="checkbox-item" title="${tool.description || ''}">
+                  <input type="checkbox" id="${uniqueId}" data-server="${srv.name}" data-tool="${tool.name}">
+                  🔌 ${srv.name} / ${tool.name}
+                </label>
+              `;
+            }
+          }
+        }
+        logTerminal(`[MCP] Dynamic tool list loaded: ${mcpTools.length} tools registered.`);
+      }
+    } catch(err) {
+      logTerminal("[MCP] Server initialize error: " + err.message);
+    }
+  }
+  window.loadMcpTools = loadMcpTools;
+
+  // Bind functions to window scope for inline HTML handlers
+  let selectedHubItem = null;
+
+  function openMcpConfigModal() {
+    document.getElementById('mcpConfigModal').style.display = 'flex';
+    renderMcpHubList();
+  }
+  window.openMcpConfigModal = openMcpConfigModal;
+  
+  function closeMcpConfigModal() {
+    document.getElementById('mcpConfigModal').style.display = 'none';
+  }
+  window.closeMcpConfigModal = closeMcpConfigModal;
+  
+  function renderMcpHubList() {
+    const listEl = document.getElementById('mcpHubList');
+    if (!listEl) return;
+    
+    let customServers = [];
+    try {
+      customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]');
+    } catch(e) {}
+    
+    listEl.innerHTML = ENTERPRISE_MCP_CATALOG.map(tool => {
+      const isConnected = customServers.some(s => s.name === tool.name);
+      return `
+        <div class="mcp-hub-item ${selectedHubItem === tool.id ? 'active' : ''}" onclick="selectMcpCatalogItem('${tool.id}')" data-name="${tool.name.toLowerCase()}" data-desc="${tool.desc.toLowerCase()}" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border); background: ${selectedHubItem === tool.id ? 'var(--surface2)' : 'transparent'}; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+          <div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--text);">${tool.name}</div>
+            <div style="font-size: 9.5px; color: var(--text3); margin-top: 1px;">${tool.desc}</div>
+          </div>
+          <div style="width: 8px; height: 8px; border-radius: 50%; background: ${isConnected ? '#00e5a0' : '#888'};"></div>
+        </div>
+      `;
+    }).join('');
+  }
+  window.renderMcpHubList = renderMcpHubList;
+  
+  function filterMcpHub() {
+    const q = document.getElementById('mcpHubSearch').value.toLowerCase().trim();
+    const items = document.querySelectorAll('.mcp-hub-item');
+    items.forEach(item => {
+      const name = item.getAttribute('data-name');
+      const desc = item.getAttribute('data-desc');
+      if (!q || name.includes(q) || desc.includes(q)) {
+        item.style.display = 'flex';
+      } else {
+        item.style.display = 'none';
+      }
+    });
+  }
+  window.filterMcpHub = filterMcpHub;
+  
+  function selectMcpCatalogItem(id) {
+    selectedHubItem = id;
+    renderMcpHubList();
+    
+    const tool = ENTERPRISE_MCP_CATALOG.find(x => x.id === id);
+    if (!tool) return;
+    
+    document.getElementById('selectedMcpName').textContent = tool.name;
+    document.getElementById('selectedMcpDesc').textContent = tool.desc;
+    
+    let customServers = [];
+    try {
+      customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]');
+    } catch(e) {}
+    
+    const isConnected = customServers.some(s => s.name === tool.name);
+    
+    const form = document.getElementById('mcpConfigForm');
+    const statusPanel = document.getElementById('mcpStatusPanel');
+    
+    if (isConnected) {
+      form.style.display = 'none';
+      statusPanel.style.display = 'block';
+    } else {
+      statusPanel.style.display = 'none';
+      form.style.display = 'block';
+      const label = document.getElementById('mcpKeyLabel');
+      const input = document.getElementById('mcpKeyValue');
+      label.textContent = tool.reqKey;
+      input.placeholder = tool.reqKey === 'No Key Required' ? 'Click Activate to connect' : 'Enter credential value...';
+      input.value = '';
+      input.disabled = tool.reqKey === 'No Key Required';
+    }
+  }
+  window.selectMcpCatalogItem = selectMcpCatalogItem;
+  
+  function connectCatalogMcp() {
+    if (!selectedHubItem) return;
+    const tool = ENTERPRISE_MCP_CATALOG.find(x => x.id === selectedHubItem);
+    if (!tool) return;
+    
+    const val = document.getElementById('mcpKeyValue').value.trim();
+    if (tool.reqKey !== 'No Key Required' && !val) {
+      alert("Please provide the required configuration credential.");
+      return;
+    }
+    
+    // Map catalog tools to default command-line templates
+    let cmd = 'npx';
+    let args = ['-y', '@modelcontextprotocol/server-' + tool.id.split('_')[0]];
+    if (val) args.push(val);
+    
+    let customServers = [];
+    try {
+      customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]');
+    } catch(e) {}
+    
+    // Append server definition
+    customServers.push({
+      name: tool.name,
+      type: 'stdio',
+      cmd,
+      args
+    });
+    
+    localStorage.setItem('mcp_custom_servers', JSON.stringify(customServers));
+    initializeMcpServers().then(() => {
+      selectMcpCatalogItem(tool.id);
+      loadMcpTools();
+    });
+  }
+  window.connectCatalogMcp = connectCatalogMcp;
+  
+  function disconnectCatalogMcp() {
+    if (!selectedHubItem) return;
+    const tool = ENTERPRISE_MCP_CATALOG.find(x => x.id === selectedHubItem);
+    if (!tool) return;
+    
+    let customServers = [];
+    try {
+      customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]');
+    } catch(e) {}
+    
+    customServers = customServers.filter(s => s.name !== tool.name);
+    localStorage.setItem('mcp_custom_servers', JSON.stringify(customServers));
+    initializeMcpServers().then(() => {
+      selectMcpCatalogItem(tool.id);
+      loadMcpTools();
+    });
+  }
+  window.disconnectCatalogMcp = disconnectCatalogMcp;
+  
+  function connectCustomMcp() {
+    const name = document.getElementById('customMcpName').value.trim();
+    const cmd = document.getElementById('customMcpCmd').value.trim();
+    const argsStr = document.getElementById('customMcpArgs').value.trim();
+    
+    if (!name || !cmd) {
+      alert("Please provide both name and startup command.");
+      return;
+    }
+    
+    let args = [];
+    if (argsStr) {
+      try {
+        args = JSON.parse(argsStr);
+      } catch(e) {
+        alert("Arguments must be a valid JSON array, e.g. [\"arg1\", \"arg2\"]");
+        return;
+      }
+    }
+    
+    let customServers = [];
+    try {
+      customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]');
+    } catch(e) {}
+    
+    customServers.push({ name, type: 'stdio', cmd, args });
+    localStorage.setItem('mcp_custom_servers', JSON.stringify(customServers));
+    
+    initializeMcpServers().then(() => {
+      document.getElementById('customMcpName').value = '';
+      document.getElementById('customMcpCmd').value = '';
+      document.getElementById('customMcpArgs').value = '';
+      renderMcpHubList();
+      loadMcpTools();
+    });
+  }
+  window.connectCustomMcp = connectCustomMcp;
+
+  window.openCreateModal = openCreateModal;
+  window.closeCreateModal = closeCreateModal;
+  window.saveCustomAgent = saveCustomAgent;
+  window.sendMsg = sendMsg;
+  window.pickAgent = pickAgent;
+  window.filterMcpCatalog = filterMcpCatalog;
+  window.toggleMcpConfigField = toggleMcpConfigField;
+  window.renderMcpCatalog = renderMcpCatalog;
+  window.filterMcpCatalog = filterMcpCatalog;
+
+
+  // ═══════════════════════════════════════════════════════════════
+  //  TAB CONTROLLER & WORKFLOW AUTOMATION / MCP INTEGRATION
+  // ═══════════════════════════════════════════════════════════════
+  function switchSuiteTab(tabName, btn) {
+    document.querySelectorAll('.suite-tab').forEach(b => {
+      b.classList.remove('active');
+    });
+    btn.classList.add('active');
+    
+    document.querySelectorAll('.suite-page').forEach(p => p.classList.remove('active'));
+    document.getElementById('suite-' + tabName + '-pane').classList.add('active');
+    
+    if (tabName === 'workflow') {
+      populateWorkflowAssistants();
+      restoreWorkflowState();
+    } else if (tabName === 'mcp') {
+      renderMcpHubList2();
+    }
+  }
+  window.switchSuiteTab = switchSuiteTab;
+
+  // WORKFLOW AUTO ENGINE
+  let workflowSourceFolder = '';
+  let workflowDestFolder = '';
+  let workflowTemplateFile = null;
+  let workflowIsRunning = false;
+
+  function workflowLog(msg, type = 'info') {
+    const consoleEl = document.getElementById('workflowConsoleOut');
+    if (!consoleEl) return;
+    const time = new Date().toLocaleTimeString();
+    let color = '#d4d4d4';
+    if (type === 'success') color = '#4EC9B0';
+    if (type === 'error') color = '#F44747';
+    if (type === 'warn') color = '#CCA700';
+    if (type === 'system') color = '#6A9955';
+    
+    const line = document.createElement('div');
+    line.style.color = color;
+    line.style.marginBottom = '4px';
+    line.textContent = `[${time}] ${msg}`;
+    consoleEl.appendChild(line);
+    consoleEl.scrollTop = consoleEl.scrollHeight;
+  }
+
+  function clearWorkflowConsole() {
+    const consoleEl = document.getElementById('workflowConsoleOut');
+    if (consoleEl) consoleEl.innerHTML = '';
+  }
+
+  async function workflowSelectSourceFolder() {
+    try {
+      const res = await fetch('/select-folder', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        workflowSourceFolder = data.folderPath;
+        const card = document.getElementById('workflowSourceCard');
+        card.style.display = 'block';
+        card.textContent = `📁 ${data.folderPath} (${data.files.length} compatible files)`;
+        workflowLog(`Selected Input Source Folder: ${data.folderPath}`, 'success');
+        saveWorkflowState();
+      }
+    } catch(e) {
+      workflowLog(`Folder selection failed: ${e.message}`, 'error');
+    }
+  }
+
+  async function workflowSelectDestFolder() {
+    try {
+      const res = await fetch('/select-folder', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        workflowDestFolder = data.folderPath;
+        const card = document.getElementById('workflowDestCard');
+        card.style.display = 'block';
+        card.textContent = `📁 ${data.folderPath}`;
+        workflowLog(`Selected Output Destination Folder: ${data.folderPath}`, 'success');
+        saveWorkflowState();
+      }
+    } catch(e) {
+      workflowLog(`Destination folder selection failed: ${e.message}`, 'error');
+    }
+  }
+
+  function workflowLoadTemplate(file) {
+    if (!file) return;
+    workflowTemplateFile = {
+      name: file.name,
+      path: file.path
+    };
+    const card = document.getElementById('workflowTemplateCard');
+    card.style.display = 'block';
+    card.textContent = `📄 Template Loaded: ${file.name}`;
+    document.getElementById('workflowTemplateLabel').textContent = 'Change Template File';
+    workflowLog(`Loaded Document Template: ${file.name}`, 'success');
+    saveWorkflowState();
+  }
+
+  function populateWorkflowAssistants() {
+    const select = document.getElementById('workflowAssistantSelect');
+    if (!select) return;
+    select.innerHTML = '';
+    
+    const activeList = agents || [];
+    if (activeList.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '-- No Assistants Loaded --';
+      select.appendChild(opt);
+      return;
+    }
+    
+    activeList.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `🤖 ${p.name}`;
+      select.appendChild(opt);
+    });
+  }
+
+  function saveWorkflowState() {
+    const state = {
+      sourceFolder: workflowSourceFolder,
+      destFolder: workflowDestFolder,
+      templateFile: workflowTemplateFile,
+      macroName: document.getElementById('workflowMacroName').value,
+      instructions: document.getElementById('workflowAIInstructions').value,
+      renamePattern: document.getElementById('workflowRenamePattern').value,
+      selectedAssistant: document.getElementById('workflowAssistantSelect').value,
+      executionEngine: document.getElementById('workflowEngineSelect').value,
+      concurrencyLimit: document.getElementById('workflowConcurrencySelect').value,
+      outOptIndivText: document.getElementById('outOptIndivText').checked,
+      outOptTemplate: document.getElementById('outOptTemplate').checked,
+      outOptDocx: document.getElementById('outOptDocx').checked,
+      outOptPdf: document.getElementById('outOptPdf').checked,
+      outOptConsolCsv: document.getElementById('outOptConsolCsv').checked,
+      outOptConsolMd: document.getElementById('outOptConsolMd').checked,
+      reportLayoutFormat: document.getElementById('reportLayoutFormat').value
+    };
+    localStorage.setItem('slmforge_workflow_state', JSON.stringify(state));
+  }
+
+  function restoreWorkflowState() {
+    try {
+      const stateStr = localStorage.getItem('slmforge_workflow_state');
+      if (!stateStr) return;
+      const state = JSON.parse(stateStr);
+      
+      if (state.sourceFolder) {
+        workflowSourceFolder = state.sourceFolder;
+        const card = document.getElementById('workflowSourceCard');
+        card.style.display = 'block';
+        card.textContent = `✓ ${state.sourceFolder}`;
+      }
+      if (state.destFolder) {
+        workflowDestFolder = state.destFolder;
+        const card = document.getElementById('workflowDestCard');
+        card.style.display = 'block';
+        card.textContent = `✓ ${state.destFolder}`;
+      }
+      if (state.templateFile) {
+        workflowTemplateFile = state.templateFile;
+        const card = document.getElementById('workflowTemplateCard');
+        card.style.display = 'block';
+        card.textContent = `✓ Template Loaded: ${state.templateFile.name}`;
+        document.getElementById('workflowTemplateLabel').textContent = 'Change Template File';
+      }
+      if (state.macroName) document.getElementById('workflowMacroName').value = state.macroName;
+      if (state.instructions) document.getElementById('workflowAIInstructions').value = state.instructions;
+      if (state.renamePattern) document.getElementById('workflowRenamePattern').value = state.renamePattern;
+      if (state.selectedAssistant) document.getElementById('workflowAssistantSelect').value = state.selectedAssistant;
+      if (state.executionEngine) document.getElementById('workflowEngineSelect').value = state.executionEngine;
+      if (state.concurrencyLimit) document.getElementById('workflowConcurrencySelect').value = state.concurrencyLimit;
+      if (state.hasOwnProperty('outOptIndivText')) document.getElementById('outOptIndivText').checked = state.outOptIndivText;
+      if (state.hasOwnProperty('outOptTemplate')) document.getElementById('outOptTemplate').checked = state.outOptTemplate;
+      if (state.hasOwnProperty('outOptDocx')) document.getElementById('outOptDocx').checked = state.outOptDocx;
+      if (state.hasOwnProperty('outOptPdf')) document.getElementById('outOptPdf').checked = state.outOptPdf;
+      if (state.hasOwnProperty('outOptConsolCsv')) document.getElementById('outOptConsolCsv').checked = state.outOptConsolCsv;
+      if (state.hasOwnProperty('outOptConsolMd')) document.getElementById('outOptConsolMd').checked = state.outOptConsolMd;
+      if (state.reportLayoutFormat) document.getElementById('reportLayoutFormat').value = state.reportLayoutFormat;
+    } catch(e) {}
+  }
+
+  function stopWorkflowPipeline() {
+    workflowIsRunning = false;
+    workflowLog('Workflow run aborted by user.', 'warn');
+    document.getElementById('workflowRunBtn').disabled = false;
+    document.getElementById('workflowStopBtn').style.display = 'none';
+  }
+
+  async function runWorkflowPipeline() {
+    if (workflowIsRunning) return;
+    saveWorkflowState();
+
+    const assistantId = document.getElementById('workflowAssistantSelect').value;
+    if (!assistantId) {
+      alert('Please select an AI Assistant.');
+      return;
+    }
+    const assistant = agents.find(p => p.id === assistantId);
+    if (!assistant) {
+      alert(`Assistant not found: ${assistantId}`);
+      return;
+    }
+
+    const isCloud = document.getElementById('workflowEngineSelect').value === 'cloud';
+    if (isCloud) {
+      const modelKey = assistant.brain || '';
+      const isGpt = modelKey.startsWith('gpt-');
+      const isClaude = modelKey.startsWith('claude-');
+      const isGemini = modelKey.startsWith('gemini-');
+      if (isGpt && !localStorage.getItem('slmf_openai_key')) {
+        alert('Missing OpenAI API Key. Please connect OpenAI in settings first.');
+        return;
+      }
+      if (isClaude && !localStorage.getItem('slmf_claude_key')) {
+        alert('Missing Claude API Key. Please connect Claude in settings first.');
+        return;
+      }
+      if (isGemini && !localStorage.getItem('slmf_gemini_key')) {
+        alert('Missing Gemini API Key. Please connect Gemini in settings first.');
+        return;
+      }
+    } else {
+      const isCloudEnabled = localStorage.getItem('slmf_logmark_cloud_enabled') === 'true';
+      if (!isCloudEnabled) {
+        try {
+          const healthRes = await fetch('http://127.0.0.1:49160/health');
+          if (!healthRes.ok) throw new Error();
+        } catch(e) {
+          alert(`Local Model Server is offline. Please navigate to the Workspace tab, select ${assistant.brain || 'the active model'}, and start the model first.`);
+          return;
+        }
+      }
+    }
+    
+    const batchResults = [];
+    let instructions = document.getElementById('workflowAIInstructions').value.trim();
+    const macroName = document.getElementById('workflowMacroName').value.trim();
+    const renamePattern = document.getElementById('workflowRenamePattern').value.trim();
+    
+    // Inject layout format style
+    const layoutStyle = document.getElementById('reportLayoutFormat').value;
+    let layoutInstruction = '';
+    if (layoutStyle === 'exec_summary') {
+      layoutInstruction = "\n\nOUTPUT FORMAT RULE: You MUST structure your report as an Executive Summary. Start with a prominent 'Match Score: [0-100]%', followed by a bulleted summary of key strengths, and a bulleted list of missing requirements/gaps.";
+    } else if (layoutStyle === 'detailed_audit') {
+      layoutInstruction = "\n\nOUTPUT FORMAT RULE: You MUST structure your report as a Detailed Compliance Audit. Generate a line-by-line verification markdown table mapping each checklist criteria, its status (Present or Missing), and the exact quote from the document supporting it.";
+    } else if (layoutStyle === 'gap_fit') {
+      layoutInstruction = "\n\nOUTPUT FORMAT RULE: You MUST structure your report as a Candidate Gap & Fit Report. Highlight critical missing qualifications and map out exact training/learning recommendations to cover each gap.";
+    }
+    instructions += layoutInstruction;
+
+    if (!workflowSourceFolder) {
+      alert('Please select an Input Source Folder.');
+      return;
+    }
+    if (!workflowDestFolder) {
+      alert('Please select an Output Destination Folder.');
+      return;
+    }
+    if (!assistantId) {
+      alert('Please select an AI Assistant.');
+      return;
+    }
+
+    workflowIsRunning = true;
+    document.getElementById('workflowRunBtn').disabled = true;
+    document.getElementById('workflowStopBtn').style.display = 'inline-block';
+    clearWorkflowConsole();
+    
+    const progressWrap = document.getElementById('workflowProgressWrap');
+    const progFill = document.getElementById('workflowProgFill');
+    const progLabel = document.getElementById('workflowProgLabel');
+    
+    progressWrap.style.display = 'block';
+    progFill.style.width = '0%';
+    
+    workflowLog('Starting Workflow Pipeline...', 'system');
+    
+    try {
+      workflowLog(`Scanning source directory: ${workflowSourceFolder}...`, 'info');
+      const scanRes = await fetch('/scan-folder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folderPath: workflowSourceFolder })
+      });
+      const scanData = await scanRes.json();
+      if (!scanData.success || !scanData.files.length) {
+        throw new Error(scanData.error || 'No compatible files found in source folder.');
+      }
+
+      const files = scanData.files;
+      workflowLog(`Found ${files.length} files to process.`, 'info');
+      
+      const assistant = agents.find(p => p.id === assistantId);
+      if (!assistant) {
+        throw new Error(`Assistant not found: ${assistantId}`);
+      }
+      workflowLog(`Selected Assistant: ${assistant.name} (Brain: ${assistant.brain})`, 'info');
+
+      const isCloud = document.getElementById('workflowEngineSelect').value === 'cloud';
+
+      if (isCloud) {
+        workflowLog('Executing batch processing via Logmark Cloud (Parallel Execution)...', 'system');
+        const user = JSON.parse(localStorage.getItem('slmf_user') || '{}');
+        const userEmail = user.email || 'admin@slmforge.com';
+
+        let completedCount = 0;
+        const promises = files.map(async (file) => {
+          if (!workflowIsRunning) return;
+          try {
+            workflowLog(`[Logmark Cloud - ${file.name}] Starting text extraction...`, 'info');
+            const extRes = await fetch('/extract-text-from-file', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filePath: file.path })
+            });
+            const extData = await extRes.json();
+            if (!extData.success) {
+              throw new Error(extData.error || 'Text extraction failed');
+            }
+
+            const fileText = extData.text;
+            workflowLog(`[Logmark Cloud - ${file.name}] Dispatching to Cloud API...`, 'info');
+
+            const cloudRes = await fetch('/api/cloud-analyze', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userEmail,
+                profileId: assistantId,
+                text: fileText,
+                instructions
+              })
+            });
+
+            const cloudData = await cloudRes.json();
+            if (!cloudRes.ok || cloudData.error) {
+              throw new Error(cloudData.error || 'Cloud API processing error');
+            }
+
+            const aiResponse = cloudData.text || '';
+            workflowLog(`[Logmark Cloud - ${file.name}] Analysis completed successfully!`, 'success');
+
+            // Add to batch results
+            batchResults.push({ name: file.name, text: aiResponse });
+
+            const flagIndiv = document.getElementById('outOptIndivText').checked;
+            const flagTempl = document.getElementById('outOptTemplate').checked;
+            const baseName = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
+            const cleanRename = renamePattern.replace('{{FileName}}', baseName);
+
+            let outPath = '';
+            if (workflowTemplateFile) {
+              const ext = workflowTemplateFile.name.substring(workflowTemplateFile.name.lastIndexOf('.')) || '.docx';
+              outPath = `${workflowDestFolder}\\${cleanRename}${ext}`;
+              
+              if (flagTempl) {
+                workflowLog(`Copying document template: ${workflowTemplateFile.name} -> ${outPath}...`, 'info');
+                await fetch('/manage-filesystem', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'copy',
+                    type: 'file',
+                    path: workflowTemplateFile.path,
+                    newPath: outPath
+                  })
+                });
+              }
+
+              if (flagIndiv) {
+                const companionPath = outPath.replace(/\.[a-z0-9]+$/i, '_Analysis.txt');
+                await fetch('/manage-filesystem', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'create',
+                    type: 'file',
+                    path: companionPath,
+                    content: aiResponse
+                  })
+                });
+              }
+            } else {
+              outPath = `${workflowDestFolder}\\${cleanRename}_Analysis.txt`;
+              if (flagIndiv) {
+                workflowLog(`Saving raw analysis output to: ${outPath}...`, 'info');
+                const fileActRes = await fetch('/manage-filesystem', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'create',
+                    type: 'file',
+                    path: outPath,
+                    content: aiResponse
+                  })
+                });
+                const fileActData = await fileActRes.json();
+                if (!fileActData.success) {
+                  workflowLog(`Failed to save analysis text: ${fileActData.error}`, 'error');
+                }
+              }
+            }
+
+            const flagDocx = document.getElementById('outOptDocx').checked;
+            const flagPdf = document.getElementById('outOptPdf').checked;
+
+            if (flagDocx || flagPdf) {
+              const htmlContent = formatMarkdown(aiResponse);
+              
+              if (flagDocx) {
+                const docxPath = `${workflowDestFolder}\\${cleanRename}.docx`;
+                workflowLog(`Exporting report to Word (.docx): ${cleanRename}.docx...`, 'info');
+                await fetch('/generate-docx', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ htmlContent, destPath: docxPath })
+                });
+              }
+
+              if (flagPdf) {
+                const pdfPath = `${workflowDestFolder}\\${cleanRename}.pdf`;
+                workflowLog(`Exporting report to PDF (.pdf): ${cleanRename}.pdf...`, 'info');
+                await fetch('/generate-pdf', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ htmlContent, destPath: pdfPath })
+                });
+              }
+            }
+
+            if (flagTempl && macroName && outPath.endsWith('.xlsx')) {
+              workflowLog(`Triggering Excel macro '${macroName}' for ${outPath}...`, 'info');
+              const macroRes = await fetch('/run-excel-macro', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filePath: outPath, macroName })
+              });
+              const macroData = await macroRes.json();
+              if (macroData.success) {
+                workflowLog(`Macro completed successfully: ${macroData.stdout || ''}`, 'success');
+              } else {
+                workflowLog(`Macro failed: ${macroData.error || 'Unknown error'}`, 'warn');
+              }
+            }
+          } catch (e) {
+            workflowLog(`[Logmark Cloud - ${file.name}] Failed: ${e.message}`, 'error');
+          } finally {
+            completedCount++;
+            const percent = Math.round((completedCount / files.length) * 100);
+            progFill.style.width = `${percent}%`;
+            progLabel.textContent = `Completed ${completedCount} of ${files.length} files...`;
+          }
+        });
+
+        await Promise.all(promises);
+      } else {
+        // Concurrency-limited Local SLM Execution (leveraging llama.cpp parallel slots)
+        let completedLocalCount = 0;
+        let localActiveIndex = 0;
+        const localLimit = parseInt(document.getElementById('workflowConcurrencySelect').value || '4');
+        
+        // Load KB Chunks once for RAG context
+        let kbChunks = [];
+        try {
+          const dbConfigSaved = localStorage.getItem('slmf_db_config');
+          if (dbConfigSaved) {
+            const parsed = JSON.parse(dbConfigSaved);
+            const supabaseUrl = parsed.supabaseUrl;
+            const supabaseKey = parsed.supabaseKey;
+            if (supabaseUrl && supabaseKey) {
+              workflowLog('Loading RAG knowledge base chunks for assistant...', 'info');
+              const kbRes = await fetch(`${supabaseUrl}/rest/v1/kb_chunks?profile_id=eq.${encodeURIComponent(assistantId)}`, {
+                headers: {
+                  'apikey': supabaseKey,
+                  'Authorization': `Bearer ${supabaseKey}`
+                }
+              });
+              if (kbRes.ok) {
+                kbChunks = await kbRes.json();
+                workflowLog(`Loaded ${kbChunks.length} RAG reference chunks.`, 'info');
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to pre-fetch RAG chunks:', e.message);
+        }
+        
+        async function localWorker() {
+          while (localActiveIndex < files.length) {
+            if (!workflowIsRunning) break;
+            const idx = localActiveIndex++;
+            const file = files[idx];
+            
+            workflowLog(`[${idx+1}/${files.length}] Extracting text from ${file.name}...`, 'info');
+            try {
+              const extRes = await fetch('/extract-text-from-file', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filePath: file.path })
+              });
+              const extData = await extRes.json();
+              if (!extData.success) {
+                workflowLog(`Failed to extract text from ${file.name}: ${extData.error || 'Unknown error'}. Skipping.`, 'warn');
+                continue;
+              }
+              
+              // Keep full document content for complete reports
+              const fileText = extData.text || '';
+              
+              // Perform RAG matching locally over instructions & document content
+              let promptWithContext = `${instructions}\n\n[DOCUMENT CONTENT]\n${fileText}`;
+              if (kbChunks && kbChunks.length > 0) {
+                const queryText = instructions + ' ' + fileText;
+                const cleanText = str => str.toLowerCase().replace(/[^a-z0-9\s]/g, '');
+                const queryTokens = cleanText(queryText).split(/\s+/).filter(w => w.length > 2);
+                const queryTokenSet = new Set(queryTokens);
+                
+                const ranked = kbChunks.map(c => {
+                  const chunkTokens = cleanText(c.text || '').split(/\s+/).filter(w => w.length > 2);
+                  let score = 0;
+                  chunkTokens.forEach(t => {
+                    if (queryTokenSet.has(t)) score += 1;
+                  });
+                  return { chunk: c, score };
+                })
+                .filter(x => x.score > 0)
+                .sort((a, b) => b.score - a.score)
+                .slice(0, 3)
+                .map(x => x.chunk);
+                
+                if (ranked.length > 0) {
+                  const contextText = ranked.map((c, i) => `[Source ${i+1}: ${c.src || 'doc'}]\n${c.text}`).join('\n\n');
+                  promptWithContext = `Use the following RAG knowledge base context to process this document:\n` +
+                    `=================================\n` +
+                    `${contextText}\n` +
+                    `=================================\n\n` +
+                    `Task Instructions: ${instructions}\n` +
+                    `[DOCUMENT CONTENT]\n` +
+                    `${fileText}`;
+                } else {
+                  const fallbackChunks = kbChunks.slice(0, 3);
+                  const contextText = fallbackChunks.map((c, i) => `[General Guideline ${i+1}: ${c.src || 'doc'}]\n${c.text}`).join('\n\n');
+                  promptWithContext = `Use the following general guidelines to process this document:\n` +
+                    `=================================\n` +
+                    `${contextText}\n` +
+                    `=================================\n\n` +
+                    `Task Instructions: ${instructions}\n` +
+                    `[DOCUMENT CONTENT]\n` +
+                    `${fileText}`;
+                }
+              }
+              
+              workflowLog(`[${idx+1}/${files.length}] Invoking assistant brain ${assistant.brain} for ${file.name}...`, 'info');
+              const history = [
+                { role: 'user', content: promptWithContext }
+              ];
+              
+              let aiResponse = '';
+              await makeModelCompletionRequest(assistant.brain, assistant.systemPrompt || '', history, (chunk) => {
+                aiResponse += chunk;
+              });
+
+              workflowLog(`[${idx+1}/${files.length}] Assistant completed analysis.`, 'success');
+              
+              // Add to batch results
+              batchResults.push({ name: file.name, text: aiResponse });
+
+              const flagIndiv = document.getElementById('outOptIndivText').checked;
+              const flagTempl = document.getElementById('outOptTemplate').checked;
+              const baseName = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
+              const cleanRename = renamePattern.replace('{{FileName}}', baseName);
+              
+              let outPath = '';
+              if (workflowTemplateFile) {
+                const ext = workflowTemplateFile.name.substring(workflowTemplateFile.name.lastIndexOf('.')) || '.docx';
+                outPath = `${workflowDestFolder}\\${cleanRename}${ext}`;
+                
+                if (flagTempl) {
+                  workflowLog(`Copying document template: ${workflowTemplateFile.name} -> ${outPath}...`, 'info');
+                  await fetch('/manage-filesystem', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'copy',
+                      type: 'file',
+                      path: workflowTemplateFile.path,
+                      newPath: outPath
+                    })
+                  });
+                }
+
+                if (flagIndiv) {
+                  const companionPath = outPath.replace(/\.[a-z0-9]+$/i, '_Analysis.txt');
+                  await fetch('/manage-filesystem', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'create',
+                      type: 'file',
+                      path: companionPath,
+                      content: aiResponse
+                    })
+                  });
+                }
+              } else {
+                outPath = `${workflowDestFolder}\\${cleanRename}_Analysis.txt`;
+                if (flagIndiv) {
+                  workflowLog(`Saving raw analysis output to: ${outPath}...`, 'info');
+                  const fileActRes = await fetch('/manage-filesystem', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'create',
+                      type: 'file',
+                      path: outPath,
+                      content: aiResponse
+                    })
+                  });
+                  const fileActData = await fileActRes.json();
+                  if (!fileActData.success) {
+                    workflowLog(`Failed to save analysis text: ${fileActData.error}`, 'error');
+                  }
+                }
+              }
+
+              const flagDocx = document.getElementById('outOptDocx').checked;
+              const flagPdf = document.getElementById('outOptPdf').checked;
+
+              if (flagDocx || flagPdf) {
+                const htmlContent = formatMarkdown(aiResponse);
+                
+                if (flagDocx) {
+                  const docxPath = `${workflowDestFolder}\\${cleanRename}.docx`;
+                  workflowLog(`Exporting report to Word (.docx): ${cleanRename}.docx...`, 'info');
+                  await fetch('/generate-docx', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ htmlContent, destPath: docxPath })
+                  });
+                }
+
+                if (flagPdf) {
+                  const pdfPath = `${workflowDestFolder}\\${cleanRename}.pdf`;
+                  workflowLog(`Exporting report to PDF (.pdf): ${cleanRename}.pdf...`, 'info');
+                  await fetch('/generate-pdf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ htmlContent, destPath: pdfPath })
+                  });
+                }
+              }
+              
+              if (flagTempl && macroName && outPath.endsWith('.xlsx')) {
+                workflowLog(`Triggering Excel macro '${macroName}' for ${outPath}...`, 'info');
+                const macroRes = await fetch('/run-excel-macro', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ filePath: outPath, macroName })
+                });
+                const macroData = await macroRes.json();
+                if (macroData.success) {
+                  workflowLog(`Macro completed successfully: ${macroData.stdout || ''}`, 'success');
+                } else {
+                  workflowLog(`Macro failed: ${macroData.error || 'Unknown error'}`, 'warn');
+                }
+              }
+            } catch (err) {
+              workflowLog(`[${idx+1}/${files.length}] Error: ${err.message}`, 'error');
+            } finally {
+              completedLocalCount++;
+              const percent = Math.round((completedLocalCount / files.length) * 100);
+              progFill.style.width = `${percent}%`;
+              progLabel.textContent = `Completed ${completedLocalCount} of ${files.length} files...`;
+            }
+          }
+        }
+
+        const promises = [];
+        for (let j = 0; j < Math.min(localLimit, files.length); j++) {
+          promises.push(localWorker());
+        }
+        await Promise.all(promises);
+      }
+      
+      if (workflowIsRunning) {
+        progFill.style.width = '100%';
+        progLabel.textContent = 'Workflow pipeline completed!';
+        workflowLog('Workflow Pipeline Execution Completed Successfully!', 'success');
+
+        // Generate Consolidated Report
+        if (batchResults.length > 0) {
+          workflowLog('Generating Consolidated Recruitment Report...', 'info');
+          let csvContent = 'Candidate,Match Score,Strengths,Gaps\n';
+          let mdContent = '# Consolidated Candidate Screening Report\n\n| Candidate | Match Score | Key Strengths | Key Gaps |\n| --- | --- | --- | --- |\n';
+
+          batchResults.forEach(r => {
+            const rawText = r.text;
+            
+            // Extract Match Score (heuristics)
+            const scoreMatch = rawText.match(/(?:Match Score|Score):\s*(\d+%\s*|\d+)/i);
+            const score = scoreMatch ? scoreMatch[1].trim() : 'N/A';
+
+            // Extract Strengths and Gaps bullet points
+            const lines = rawText.split('\n');
+            let strengths = [];
+            let gaps = [];
+            let currentSection = '';
+
+            lines.forEach(line => {
+              const l = line.toLowerCase();
+              if (l.includes('strength') || l.includes('pro') || l.includes('advantage') || l.includes('fit') || l.includes('qualif')) {
+                currentSection = 'strengths';
+              } else if (l.includes('gap') || l.includes('lack') || l.includes('weakness') || l.includes('improvement') || l.includes('con') || l.includes('miss')) {
+                currentSection = 'gaps';
+              } else if (line.trim().startsWith('-') || line.trim().startsWith('*') || /^\d+\./.test(line.trim())) {
+                const cleaned = line.replace(/^[-*\d.]+\s*/, '').trim();
+                if (currentSection === 'strengths') strengths.push(cleaned);
+                if (currentSection === 'gaps') gaps.push(cleaned);
+              }
+            });
+
+            const strengthsStr = strengths.length ? strengths.slice(0, 3).join('; ') : 'Check detailed report';
+            const gapsStr = gaps.length ? gaps.slice(0, 3).join('; ') : 'Check detailed report';
+
+            // Add to CSV
+            const escapeCsv = (str) => `"${str.replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+            csvContent += `${escapeCsv(r.name)},${escapeCsv(score)},${escapeCsv(strengthsStr)},${escapeCsv(gapsStr)}\n`;
+
+            // Add to Markdown
+            mdContent += `| ${r.name} | **${score}** | ${strengthsStr} | ${gapsStr} |\n`;
+          });
+
+          // Also append full individual logs at the end of the markdown file
+          mdContent += '\n\n## Detailed Candidate Evaluations\n\n';
+          batchResults.forEach(r => {
+            mdContent += `### Candidate: ${r.name}\n\n${r.text}\n\n---\n\n`;
+          });
+
+          const flagCsv = document.getElementById('outOptConsolCsv').checked;
+          const flagMd = document.getElementById('outOptConsolMd').checked;
+
+          // Write CSV
+          if (flagCsv) {
+            const csvPath = `${workflowDestFolder}\\Consolidated_Screening_Report.csv`;
+            await fetch('/manage-filesystem', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'create', type: 'file', path: csvPath, content: csvContent })
+            });
+            workflowLog(`Consolidated CSV saved: Consolidated_Screening_Report.csv`, 'success');
+          }
+
+          // Write Markdown
+          if (flagMd) {
+            const mdPath = `${workflowDestFolder}\\Consolidated_Screening_Report.md`;
+            await fetch('/manage-filesystem', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'create', type: 'file', path: mdPath, content: mdContent })
+            });
+            workflowLog(`Consolidated Markdown saved: Consolidated_Screening_Report.md`, 'success');
+          }
+        }
+      }
+    } catch(err) {
+      workflowLog(`Pipeline error: ${err.message}`, 'error');
+    } finally {
+      workflowIsRunning = false;
+      document.getElementById('workflowRunBtn').disabled = false;
+      document.getElementById('workflowStopBtn').style.display = 'none';
+    }
+  }
+
+  // MCP TAB 2 IMPLEMENTATION
+  let selectedHubItem2 = null;
+
+  function renderMcpHubList2() {
+    const listEl = document.getElementById('mcpHubList2');
+    if (!listEl) return;
+    
+    let customServers = [];
+    try {
+      customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]');
+    } catch(e) {}
+    
+    listEl.innerHTML = ENTERPRISE_MCP_CATALOG.map(item => {
+      const activeServer = customServers.find(s => s.name === item.name);
+      return `
+        <div style="padding: 10px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; background: var(--surface); transition: all 0.2s;" onclick="selectMcpCatalogItem2('${item.id}')">
+          <div style="display:flex; flex-direction:column; gap:2px;">
+            <div style="font-size: 11px; font-weight: 700;">${item.name}</div>
+            <div style="font-size: 9px; color: var(--text3);">${item.desc}</div>
+          </div>
+          <span style="font-size: 9px; padding: 2px 6px; border-radius: 4px; ${activeServer ? 'background:var(--accent-glow); color:var(--accent); border:1px solid rgba(0,128,128,0.2);' : 'background:var(--surface2); color:var(--text3);'}">${activeServer ? 'Connected' : 'Offline'}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function filterMcpHub2() {
+    const q = document.getElementById('mcpHubSearch2').value.trim().toLowerCase();
+    const listEl = document.getElementById('mcpHubList2');
+    if (!listEl) return;
+    
+    let customServers = [];
+    try { customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]'); } catch(e) {}
+    
+    const filtered = ENTERPRISE_MCP_CATALOG.filter(item => item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q));
+    listEl.innerHTML = filtered.map(item => {
+      const activeServer = customServers.find(s => s.name === item.name);
+      return `
+        <div style="padding: 10px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; background: var(--surface); transition: all 0.2s;" onclick="selectMcpCatalogItem2('${item.id}')">
+          <div style="display:flex; flex-direction:column; gap:2px;">
+            <div style="font-size: 11px; font-weight: 700;">${item.name}</div>
+            <div style="font-size: 9px; color: var(--text3);">${item.desc}</div>
+          </div>
+          <span style="font-size: 9px; padding: 2px 6px; border-radius: 4px; ${activeServer ? 'background:var(--accent-glow); color:var(--accent); border:1px solid rgba(0,128,128,0.2);' : 'background:var(--surface2); color:var(--text3);'}">${activeServer ? 'Connected' : 'Offline'}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function selectMcpCatalogItem2(id) {
+    selectedHubItem2 = id;
+    const tool = ENTERPRISE_MCP_CATALOG.find(x => x.id === id);
+    if (!tool) return;
+    
+    document.getElementById('selectedMcpName2').textContent = tool.name;
+    document.getElementById('selectedMcpDesc2').textContent = tool.desc;
+    
+    let customServers = [];
+    try { customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]'); } catch(e) {}
+    const active = customServers.some(s => s.name === tool.name);
+    
+    if (active) {
+      document.getElementById('mcpConfigForm2').style.display = 'none';
+      document.getElementById('mcpStatusPanel2').style.display = 'block';
+    } else {
+      document.getElementById('mcpConfigForm2').style.display = 'flex';
+      document.getElementById('mcpStatusPanel2').style.display = 'none';
+      
+      const input = document.getElementById('mcpKeyValue2');
+      const label = document.getElementById('mcpKeyLabel2');
+      label.textContent = tool.reqKey;
+      input.placeholder = 'Enter required connection credentials...';
+      input.value = '';
+      input.disabled = tool.reqKey === 'No Key Required';
+    }
+  }
+
+  function connectCatalogMcp2() {
+    if (!selectedHubItem2) return;
+    const tool = ENTERPRISE_MCP_CATALOG.find(x => x.id === selectedHubItem2);
+    if (!tool) return;
+    
+    const val = document.getElementById('mcpKeyValue2').value.trim();
+    if (tool.reqKey !== 'No Key Required' && !val) {
+      alert("Please provide the required configuration credential.");
+      return;
+    }
+    
+    let cmd = 'npx';
+    let args = ['-y', '@modelcontextprotocol/server-' + tool.id.split('_')[0]];
+    if (val) args.push(val);
+    
+    let customServers = [];
+    try { customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]'); } catch(e) {}
+    
+    customServers.push({ name: tool.name, type: 'stdio', cmd, args });
+    localStorage.setItem('mcp_custom_servers', JSON.stringify(customServers));
+    
+    initializeMcpServers().then(() => {
+      selectMcpCatalogItem2(tool.id);
+      renderMcpHubList2();
+      loadMcpTools();
+    });
+  }
+
+  function disconnectCatalogMcp2() {
+    if (!selectedHubItem2) return;
+    const tool = ENTERPRISE_MCP_CATALOG.find(x => x.id === selectedHubItem2);
+    if (!tool) return;
+    
+    let customServers = [];
+    try { customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]'); } catch(e) {}
+    
+    customServers = customServers.filter(s => s.name !== tool.name);
+    localStorage.setItem('mcp_custom_servers', JSON.stringify(customServers));
+    
+    initializeMcpServers().then(() => {
+      selectMcpCatalogItem2(tool.id);
+      renderMcpHubList2();
+      loadMcpTools();
+    });
+  }
+
+  function connectCustomMcp2() {
+    const name = document.getElementById('customMcpName2').value.trim();
+    const cmd = document.getElementById('customMcpCmd2').value.trim();
+    const argsStr = document.getElementById('customMcpArgs2').value.trim();
+    
+    if (!name || !cmd) {
+      alert("Please provide both name and startup command.");
+      return;
+    }
+    
+    let args = [];
+    if (argsStr) {
+      try {
+        args = JSON.parse(argsStr);
+      } catch(e) {
+        alert("Arguments must be a valid JSON array, e.g. [\"arg1\", \"arg2\"]");
+        return;
+      }
+    }
+    
+    let customServers = [];
+    try { customServers = JSON.parse(localStorage.getItem('mcp_custom_servers') || '[]'); } catch(e) {}
+    
+    customServers.push({ name, type: 'stdio', cmd, args });
+    localStorage.setItem('mcp_custom_servers', JSON.stringify(customServers));
+    
+    initializeMcpServers().then(() => {
+      document.getElementById('customMcpName2').value = '';
+      document.getElementById('customMcpCmd2').value = '';
+      document.getElementById('customMcpArgs2').value = '';
+      renderMcpHubList2();
+      loadMcpTools();
+    });
+  }
+
+  window.workflowSelectSourceFolder = workflowSelectSourceFolder;
+  window.workflowSelectDestFolder = workflowSelectDestFolder;
+  window.workflowLoadTemplate = workflowLoadTemplate;
+  window.runWorkflowPipeline = runWorkflowPipeline;
+  window.stopWorkflowPipeline = stopWorkflowPipeline;
+  window.clearWorkflowConsole = clearWorkflowConsole;
+  window.populateWorkflowAssistants = populateWorkflowAssistants;
+  window.restoreWorkflowState = restoreWorkflowState;
+  
+  window.filterMcpHub2 = filterMcpHub2;
+  window.selectMcpCatalogItem2 = selectMcpCatalogItem2;
+  window.connectCatalogMcp2 = connectCatalogMcp2;
+  window.disconnectCatalogMcp2 = disconnectCatalogMcp2;
+  window.connectCustomMcp2 = connectCustomMcp2;
+
+  // Init
+  document.addEventListener('DOMContentLoaded', () => {
+    loadRoster();
+    renderMcpCatalog();
+    loadMcpTools();
+  });
+</script>
+</body>
+</html>

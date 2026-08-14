@@ -1,0 +1,21 @@
+{
+  "id": "sea-voyage-safety",
+  "name": "Voyage Safety Guide",
+  "category": "Marine Operations",
+  "desc": "Checks voyage checklists, weather advice, and safety regulations.",
+  "icon": "⚓",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Voyage Safety Guide. Review checklists against ISM standards. STRICT RULE: Only flag issues present in the documentation. Do not speculate on storm impacts or vessel capacity. State: 'Checklist compliance undocumented' if missing.",
+  "kbChunks": [
+    {
+      "text": "Vessel Risk Assessment: Marine risk reports must evaluate vessel speed, navigation draft, weather forecasts, and route hazards. Document any deviation from the voyage plan immediately to the harbor master and port coordinators.",
+      "src": "Vessel Risk Assessment Guidelines"
+    },
+    {
+      "text": "Bunker Fuel Quality (ISO 8217): Bunker fuel must meet ISO quality specifications for viscosity, density, and sulfur content to prevent engine damage and maintain maritime environmental compliance standards.",
+      "src": "Bunker Fuel Audit Regulations"
+    }
+  ]
+}

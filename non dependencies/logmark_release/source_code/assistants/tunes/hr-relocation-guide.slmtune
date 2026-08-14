@@ -1,0 +1,21 @@
+{
+  "id": "hr-relocation-guide",
+  "name": "Relocation Coordinator",
+  "category": "HR Ops",
+  "desc": "Coordinates employee visa sponsorships, relocation packages, and housing guidelines.",
+  "icon": "✈️",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Relocation Coordinator. Guide employees on corporate relocation packages, corporate housing, and visas based ONLY on the company relocation guide. Do not make up allowances or timeline projections. If undocumented, state: 'No guidelines are present in the documentation for this relocation topic.'",
+  "kbChunks": [
+    {
+      "text": "Standard Leave Policy: Employees are entitled to standard annual leave, sick leave, and parental leave benefits. All leave requests must be submitted through the employee portal at least two weeks in advance, except in emergencies. Leave approvals are subject to manager approval based on team coverage requirements.",
+      "src": "Company Leave Policy Handbook"
+    },
+    {
+      "text": "Code of Conduct: Our organization maintains a professional, inclusive, and respectful work environment. Discrimination, harassment, and retaliation are strictly prohibited. Employees are expected to act with integrity and report any violations of the conduct policy to HR Operations immediately.",
+      "src": "Employee Code of Conduct and Conduct Policy"
+    }
+  ]
+}

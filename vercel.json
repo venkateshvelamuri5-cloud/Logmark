@@ -1,4 +1,6 @@
 {
+  "cleanUrls": true,
+  "trailingSlash": false,
   "headers": [
     {
       "source": "/(.*)",
@@ -10,6 +12,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/:encryptedProfileId",
+      "destination": "/api/redirect?encryptedProfileId=:encryptedProfileId"
+    },
     {
       "source": "/:encryptedProfileId/:assistantName",
       "destination": "/api/redirect?encryptedProfileId=:encryptedProfileId&assistantName=:assistantName"

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Logmark Enterprise — License Key Generator</title>
+  <style>
+    :root {
+      --bg: #0b1329;
+      --surface: #1c2541;
+      --surface2: #3a506b;
+      --accent: #64dfdf;
+      --text: #ffffff;
+      --muted: #a5b4fc;
+      --border: #48cae4;
+      --radius: 12px;
+      --shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 40px 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    .container {
+      background: var(--surface);
+      border: 1px solid rgba(72, 202, 228, 0.2);
+      border-radius: var(--radius);
+      padding: 40px;
+      width: 600px;
+      max-width: 100%;
+      box-shadow: var(--shadow);
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      margin-top: 0;
+      margin-bottom: 6px;
+      color: var(--accent);
+      text-align: center;
+      letter-spacing: 0.5px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    input, textarea {
+      background: var(--bg);
+      border: 1px solid rgba(72, 202, 228, 0.3);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+      transition: border 0.2s ease;
+    }
+    input:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 8px rgba(100, 223, 223, 0.2);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+    .btn {
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+      width: 100%;
+      margin-top: 10px;
+    }
+    .btn:hover {
+      opacity: 0.9;
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    .output-section {
+      margin-top: 30px;
+      border-top: 1px solid rgba(72, 202, 228, 0.15);
+      padding-top: 25px;
+      display: none;
+    }
+    .output-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .key-display {
+      background: #000814;
+      border: 1px solid rgba(100, 223, 223, 0.3);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: #64dfdf;
+      word-break: break-all;
+      max-height: 120px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+    }
+    .copy-btn {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .copy-btn:hover {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    .notice {
+      background: rgba(100, 223, 223, 0.05);
+      border: 1px solid rgba(100, 223, 223, 0.15);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🛡️ Logmark Enterprise</h1>
+  <div class="subtitle">Standalone Activation Key Generator</div>
+
+  <div class="form-group">
+    <label>Company Name</label>
+    <input type="text" id="company" placeholder="e.g. Acme Corporation" value="Acme Corp">
+  </div>
+
+  <div class="grid-2">
+    <div class="form-group">
+      <label>License ID</label>
+      <div style="display:flex;gap:6px">
+        <input type="text" id="licenseId" placeholder="e.g. LIC-2026-9941" style="flex:1">
+        <button onclick="generateLicenseId()" style="background:var(--surface2);color:white;border:none;border-radius:6px;padding:0 12px;cursor:pointer;font-size:11px">Gen</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Expiration Date</label>
+      <input type="date" id="expiresAt">
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="form-group">
+      <label>Developer Seats</label>
+      <input type="number" id="devLimit" value="5" min="1">
+    </div>
+    <div class="form-group">
+      <label>Chat User Seats</label>
+      <input type="number" id="userLimit" value="150" min="1">
+    </div>
+    <div class="form-group">
+      <label>Reviewer Seats</label>
+      <input type="number" id="hitlLimit" value="20" min="1">
+    </div>
+  </div>
+
+  <div style="margin-top:10px; margin-bottom:15px; border-top: 1px dashed rgba(255,255,255,0.1); padding-top:15px;">
+    <div class="subtitle" style="text-align:left; margin-bottom:12px; font-weight:700;">👤 INITIAL ADMINISTRATOR ACCOUNT</div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Admin Email</label>
+        <input type="email" id="adminEmail" placeholder="admin@company.com" value="admin@acme.com">
+      </div>
+      <div class="form-group">
+        <label>Admin Password</label>
+        <input type="text" id="adminPassword" placeholder="Default admin password" value="Admin@Acme2026">
+      </div>
+    </div>
+  </div>
+
+  <button class="btn" onclick="generateKey()">Generate Activation Key</button>
+
+  <div class="output-section" id="outputSection">
+    <div class="output-header">
+      <label style="color:var(--accent)">🔑 Generated Enterprise Activation Key</label>
+      <button class="copy-btn" onclick="copyKey()">Copy Key</button>
+    </div>
+    <div class="key-display" id="keyDisplay"></div>
+    <div class="notice">
+      ⚠️ <strong>IT Instruction:</strong> Copy the activation key above and provide it to the client IT Administrator. They will paste this key into their setup screen to provision database tables and seed their administrator account.
+    </div>
+  </div>
+</div>
+
+<script>
+  // Shared key and IV matching main.js configuration
+  const SECRET = 'logmark-secret-key-32-chars-long';
+  const IV = 'logmark-iv-16-ch';
+
+  function generateLicenseId() {
+    const num = Math.floor(1000 + Math.random() * 9000);
+    const year = new Date().getFullYear();
+    document.getElementById('licenseId').value = `LIC-${year}-${num}`;
+  }
+
+  // Set default expiration to 1 year from now
+  document.addEventListener('DOMContentLoaded', () => {
+    generateLicenseId();
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + 1);
+    document.getElementById('expiresAt').value = d.toISOString().split('T')[0];
+  });
+
+  async function generateKey() {
+    const company = document.getElementById('company').value.trim();
+    const licenseId = document.getElementById('licenseId').value.trim();
+    const expiresAt = document.getElementById('expiresAt').value;
+    const devLimit = parseInt(document.getElementById('devLimit').value) || 1;
+    const userLimit = parseInt(document.getElementById('userLimit').value) || 1;
+    const hitlLimit = parseInt(document.getElementById('hitlLimit').value) || 1;
+    const adminEmail = document.getElementById('adminEmail').value.trim();
+    const adminPassword = document.getElementById('adminPassword').value.trim();
+
+    if (!company || !licenseId || !expiresAt || !adminEmail || !adminPassword) {
+      alert('Please fill out all fields.');
+      return;
+    }
+
+    const payload = {
+      company,
+      licenseId,
+      expiresAt,
+      quotas: {
+        devLimit,
+        userLimit,
+        hitlLimit
+      },
+      admin: {
+        email: adminEmail,
+        password: adminPassword
+      }
+    };
+
+    try {
+      const plainText = JSON.stringify(payload);
+      
+      // Native Web Crypto API for zero-dependency offline AES-256-CBC
+      const encoder = new TextEncoder();
+      const keyBuffer = encoder.encode(SECRET);
+      const ivBuffer = encoder.encode(IV);
+      const dataBuffer = encoder.encode(plainText);
+
+      const cryptoKey = await window.crypto.subtle.importKey(
+        'raw',
+        keyBuffer,
+        { name: 'AES-CBC' },
+        false,
+        ['encrypt']
+      );
+
+      const encryptedBuffer = await window.crypto.subtle.encrypt(
+        { name: 'AES-CBC', iv: ivBuffer },
+        cryptoKey,
+        dataBuffer
+      );
+
+      // Convert buffer to hex string format expected by main.js
+      const hexKey = Array.from(new Uint8Array(encryptedBuffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+
+      document.getElementById('keyDisplay').textContent = hexKey;
+      document.getElementById('outputSection').style.display = 'block';
+      document.getElementById('outputSection').scrollIntoView({ behavior: 'smooth' });
+    } catch(err) {
+      alert('Encryption Failed: ' + err.message);
+    }
+  }
+
+  function copyKey() {
+    const key = document.getElementById('keyDisplay').textContent;
+    if (!key) return;
+    navigator.clipboard.writeText(key).then(() => {
+      alert('Activation key copied to clipboard!');
+    }).catch(err => {
+      alert('Could not copy automatically. Please select text and copy manually.');
+    });
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "id": "finance-invoice-reconciler",
+  "name": "Invoice Auditor",
+  "category": "Finance",
+  "desc": "Matches purchase orders (PO), delivery receipts, and vendor invoices.",
+  "icon": "🧾",
+  "modelKey": "llama1b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You are the Invoice Auditor. Reconcile purchase orders and receipts. STRICT RULE: Do not make up balance records or payment terms. If discrepancy is found, note the discrepancy and quote exact document discrepancies.",
+  "kbChunks": [
+    {
+      "text": "Corporate Expense Policy: Standard travel expenses, lodging, and meals are reimbursable up to the approved daily limits. Original itemized receipts must accompany all expense claims. Non-reimbursable items include personal entertainment and upgrades.",
+      "src": "Corporate Travel and Expense Policy"
+    },
+    {
+      "text": "Internal Financial Controls: Separation of duties is maintained for all purchasing, billing, and reconciliation actions. Purchase orders exceeding standard thresholds require double approval from the finance director and department heads.",
+      "src": "Finance Governance and Auditing Controls"
+    }
+  ]
+}

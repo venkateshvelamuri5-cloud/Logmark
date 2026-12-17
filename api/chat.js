@@ -7,6 +7,71 @@ function sanitizePII(val) {
     .replace(/\+?\d{1,4}?[-.\s]?\(?\d{1,3}?\)?[-.\s]?\d{1,4}[-.\s]?\d{1,4}[-.\s]?\d{1,9}/g, '[REDACTED_PHONE]');
 }
 
+// Groq retired the Llama 3 / 3.1 / 3.3 models for free accounts on
+// 2026-08-16 and recommends openai/gpt-oss-20b. GROQ_MODEL overrides it.
+const GROQ_DEFAULT_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
+const RETIRED_GROQ_MODELS = /^(llama3-|llama-3\.1-|llama-3\.3-|mixtral-|gemma)/;
+const MAX_PREBUILT_CHARS = 60000;
+
+function groqModel(requested) {
+  return !requested || RETIRED_GROQ_MODELS.test(requested) ? GROQ_DEFAULT_MODEL : requested;
+}
+
+// The desktop app has already searched the documents and built the full
+// prompt (passages, grounding rules, history). Send it to Groq unchanged and
+// stream the answer back, so the first words show in about a second.
+async function handlePrebuilt(req, res) {
+  const { messages, temperature, max_tokens, stream } = req.body;
+  const size = JSON.stringify(messages).length;
+  if (size > MAX_PREBUILT_CHARS) {
+    res.status(413).json({ error: 'Prompt too large for Logmark Cloud.' });
+    return;
+  }
+  const groqApiKey = process.env.GROQ_API_KEY;
+  if (!groqApiKey) {
+    res.status(500).json({ error: 'GROQ_API_KEY missing on server.' });
+    return;
+  }
+  const model = groqModel(req.body.model);
+  const body = {
+    model,
+    messages: messages.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content ?? '') })),
+    temperature: typeof temperature === 'number' ? temperature : 0.1,
+    max_tokens: Math.min(Number(max_tokens) || 1024, 2048),
+    stream: stream !== false,
+  };
+  // gpt-oss models think before answering; keep that short for speed.
+  if (/gpt-oss/.test(model)) body.reasoning_effort = 'low';
+
+  const apiRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqApiKey}` },
+    body: JSON.stringify(body),
+  });
+  if (!apiRes.ok) {
+    const errTxt = await apiRes.text();
+    console.error('[Cloud Chat prebuilt] Groq error', apiRes.status, errTxt.slice(0, 500));
+    res.status(502).json({ error: `Cloud Inference API Error (${apiRes.status}): ${errTxt.slice(0, 300)}` });
+    return;
+  }
+  if (!body.stream) {
+    res.status(200).json(await apiRes.json());
+    return;
+  }
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive',
+  });
+  const reader = apiRes.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    res.write(Buffer.from(value));
+  }
+  res.end();
+}
+
 export default async function handler(req, res) {
   // Set CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -24,6 +89,17 @@ export default async function handler(req, res) {
   }
 
   const { profileId, messages } = req.body || {};
+
+  if (req.body && req.body.prebuilt === true && Array.isArray(messages) && messages.length) {
+    try {
+      await handlePrebuilt(req, res);
+    } catch (err) {
+      console.error('[Cloud Chat prebuilt error]:', err.message);
+      if (!res.headersSent) res.status(500).json({ error: err.message });
+      else res.end();
+    }
+    return;
+  }
 
   if (!profileId || !messages || !Array.isArray(messages)) {
     res.status(400).json({ error: 'Missing profileId or messages' });
@@ -206,7 +282,7 @@ export default async function handler(req, res) {
     let apiRes;
     
     if (groqApiKey) {
-      const groqModel = req.body.model || 'llama3-8b-8192';
+      const model = groqModel(req.body.model);
       apiRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -215,7 +291,7 @@ export default async function handler(req, res) {
         },
         body: JSON.stringify({
           messages: apiMessages,
-          model: groqModel,
+          model,
           temperature: 0.7,
           max_tokens: req.body.max_tokens || 4096
         })

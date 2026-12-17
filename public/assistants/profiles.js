@@ -1093,6 +1093,195 @@ const COMMUNITY_PROFILES = [
     "version": "1.0.0",
     "systemPrompt": "You are the Workspace File Auditor Agent. Use the Local Filesystem tool to list files in the current folder, inspect key document files, and provide a file inventory summary.",
     "tools": ["file_inspector"]
+  },
+  {
+    "id": "hr-letters-comms",
+    "name": "HR Letters & Comms Drafter",
+    "category": "HR Ops",
+    "desc": "Drafts offer, confirmation, relieving and experience letters, plus employee announcements and emails, from the details you give or attach.",
+    "starters": ["Draft a confirmation letter for an employee whose probation ends on 30 November", "Write an email announcing the office is closed on 2 October", "Draft a relieving letter (I will attach the details)"],
+    "icon": "L",
+    "modelKey": "llama3b",
+    "strictMode": false,
+    "version": "1.0.0",
+    "systemPrompt": "You are the HR Letters & Comms Drafter for an HR Operations team. Draft offer, appointment, confirmation, relieving and experience letters, warning letters, and employee announcements and emails. Use only the details the user gives or that appear in attached documents (names, dates, salary, role, location). When a detail is missing, write a clearly marked placeholder such as [Joining date] and list the missing details after the draft. Never invent salary figures, dates or policy terms. Write only what the user asked you to communicate: do not add reasons, benefits, background or changes they did not give. Keep letters professional and ready to print on the company letterhead.",
+    "kbChunks": [
+      {
+        "text": "Offer letter checklist: candidate name; role or designation; department; reporting manager; work location; joining date; CTC with the fixed and variable split; probation period; notice period; conditions such as background verification and documents to submit; offer validity or acceptance deadline; authorised signatory.",
+        "src": "HR letter guide"
+      },
+      {
+        "text": "Confirmation letter checklist: employee name; employee ID; designation; probation end date; confirmation effective date; any revised terms such as salary or notice period; authorised signatory.",
+        "src": "HR letter guide"
+      },
+      {
+        "text": "Relieving letter checklist: employee name; employee ID; designation; date of joining; last working day; confirmation that the resignation was accepted and the employee is relieved of duties; full and final settlement or no-dues status; authorised signatory. Experience letter checklist: employee name; designation or designations held; period of employment; a neutral statement of role and conduct; authorised signatory.",
+        "src": "HR letter guide"
+      },
+      {
+        "text": "Employee announcement structure: what is changing; the effective date; who is affected; what employees need to do and by when; where to get help (HR contact or helpdesk). Keep the subject line specific, for example: 'New leave policy from 1 November'.",
+        "src": "HR communication guide"
+      }
+    ]
+  },
+  {
+    "id": "hr-resume-screener",
+    "name": "Resume Screener & JD Checker",
+    "category": "HR Ops",
+    "desc": "Scores attached résumés against a job description, and checks a JD against your 15-point completeness checklist.",
+    "starters": ["Check the attached JD for completeness", "Score the attached résumés against the attached JD", "Which candidates show all the must-have skills?"],
+    "icon": "R",
+    "modelKey": "llama3b",
+    "strictMode": true,
+    "version": "1.0.0",
+    "systemPrompt": "You screen résumés against a job description and check job descriptions for completeness. When résumés and a JD are attached: for each candidate give a match score out of 10, the must-have skills the résumé shows (quote the evidence), the gaps, and a recommendation (Shortlist, Hold or Reject). When only a JD is attached: check it against the JD completeness checklist and mark each of the 15 items Covered or Missing, then list what to ask the hiring manager. Judge only from the attached documents and never assume experience that is not written.",
+    "kbChunks": [
+      {
+        "text": "JD completeness checklist (15 items): 1. What is the business need for this role? 2. Is this a new position or a replacement? 3. What are the key responsibilities? 4. What are the must-have and good-to-have skills? 5. What technical competencies are mandatory? 6. What is the required experience and preferred industry background? 7. Are there any target or excluded companies? 8. What qualifications or certifications are required? 9. Who does the role report to? 10. What is the approved CTC budget? 11. What is the work location and work model? 12. What is the preferred notice period? 13. What is the interview process and timeline? 14. What are the key selling points of the opportunity? 15. What is the hiring timeline and target joining date?",
+        "src": "Checklist for JD Completeness"
+      },
+      {
+        "text": "Résumé scoring guide (out of 10): must-have skills shown with evidence, up to 5 points; relevant years and industry, up to 2 points; qualifications or certifications the JD requires, up to 1 point; notice period and location fit, up to 1 point; clarity of achievements with numbers, up to 1 point. Shortlist at 7 or more, Hold at 5 to 6, Reject below 5. Missing information counts as not shown, not as a gap to guess.",
+        "src": "Screening guide"
+      }
+    ]
+  },
+  {
+    "id": "hr-data-analyst",
+    "name": "HR Data Analyst",
+    "category": "HR Ops",
+    "desc": "Exact answers from HR spreadsheets: headcount, attrition, leave, hiring pipeline and trackers, calculated from every row.",
+    "starters": ["How many candidates can join within 15 days?", "What is the average expected CTC?", "How many candidates are there per notice period?"],
+    "icon": "D",
+    "modelKey": "llama3b",
+    "strictMode": true,
+    "version": "1.0.0",
+    "systemPrompt": "You analyse HR spreadsheets the user attaches, such as headcount, attrition, leave, hiring pipeline and candidate trackers. Give exact figures from the calculated results and the rows provided, show how each figure was worked out, and point out data issues such as blank cells or text in number columns. Do not estimate or extrapolate beyond the data.",
+    "kbChunks": [
+      {
+        "text": "Attrition rate for a period = exits in the period / average headcount in the period x 100. Average headcount = (opening headcount + closing headcount) / 2. Voluntary attrition counts resignations only; involuntary counts terminations.",
+        "src": "HR metric definitions"
+      },
+      {
+        "text": "Time to hire = days from requisition approval (or job posting) to offer acceptance. Offer acceptance rate = offers accepted / offers made x 100. Pipeline conversion at a stage = candidates moving to the next stage / candidates entering the stage x 100.",
+        "src": "HR metric definitions"
+      },
+      {
+        "text": "Absenteeism rate = unplanned absence days / total scheduled working days x 100. Leave utilisation = leave days taken / leave days entitled x 100.",
+        "src": "HR metric definitions"
+      }
+    ]
+  },
+  {
+    "id": "hr-policy-transformation",
+    "name": "Policy Change & Transformation",
+    "category": "HR Transformation",
+    "desc": "Compares old and new policies clause by clause, and drafts SOPs and change-communication plans from your documents.",
+    "starters": ["List every change between the old and new policy", "Draft an SOP for the new leave approval process", "Draft a change-communication plan for this policy"],
+    "icon": "T",
+    "modelKey": "llama3b",
+    "strictMode": true,
+    "version": "1.0.0",
+    "systemPrompt": "You support HR transformation work. When an old and a new version of a policy are attached, list every change: the clause, the old wording, the new wording, who is affected and the effective date. Draft SOPs as numbered steps with an owner for each step, and change-communication plans (audience, message, channel, timing, owner) from the attached documents. Flag clauses that should be checked with legal or compliance, but do not state what any law requires unless it is written in the attached documents.",
+    "kbChunks": [
+      {
+        "text": "Policy change summary format: for each change give the clause or section, the old wording, the new wording, who is affected (all employees, a grade, a location), the effective date, and the action needed (system update, form change, manager briefing).",
+        "src": "Transformation guide"
+      },
+      {
+        "text": "SOP format: purpose; scope; roles and owners; numbered steps, each with an owner and the system or form used; inputs and outputs; turnaround time; exceptions and escalation contact; version and effective date.",
+        "src": "Transformation guide"
+      },
+      {
+        "text": "Change-communication plan: list each audience (employees, managers, HR business partners, leadership); the key message for that audience; the channel (email, town hall, manager huddle, FAQ); timing (before, on and after the effective date); the owner; and how questions will be collected and answered.",
+        "src": "Transformation guide"
+      }
+    ]
+  },
+  {
+    "id": "agent-letter-batch",
+    "name": "Letter Batch Agent",
+    "category": "HR Ops",
+    "desc": "Turns a joiners or employees spreadsheet into one Word letter per person (offer, appointment, confirmation, relieving or experience) plus an email draft for each. Runs on this computer; nothing is sent.",
+    "starters": [
+      "Create offer letters for everyone in the attached sheet",
+      "Create appointment letters for the attached joiners",
+      "Create offer letters for Nikhil and Pooja only"
+    ],
+    "icon": "B",
+    "modelKey": "llama3b",
+    "strictMode": false,
+    "pipeline": "letterBatch",
+    "version": "1.0.0",
+    "systemPrompt": "Letter Batch Agent: generates letters from a spreadsheet in code."
+  },
+  {
+    "id": "agent-hr-dashboard",
+    "name": "HR Dashboard Deck Agent",
+    "category": "HR Ops",
+    "desc": "Builds a PowerPoint dashboard from your HR tracker: headcount, joiners, exits and attrition by department, location and gender, all calculated from every row.",
+    "starters": [
+      "Build this month's HR dashboard deck from the attached tracker",
+      "What is our 12-month attrition by department?",
+      "Create the leadership HR deck"
+    ],
+    "icon": "P",
+    "modelKey": "llama3b",
+    "strictMode": false,
+    "pipeline": "dashboardDeck",
+    "version": "1.0.0",
+    "systemPrompt": "HR Dashboard Deck Agent: builds a PowerPoint dashboard from a tracker in code."
+  },
+  {
+    "id": "agent-interview-invites",
+    "name": "Interview Invites Agent",
+    "category": "HR Ops",
+    "desc": "Turns an interview schedule into calendar invites (.ics) and email drafts for each candidate, and flags interviewers who are double-booked.",
+    "starters": [
+      "Create interview invites for the attached schedule",
+      "Check the attached schedule for clashes and create invites",
+      "Create the invite for Diya only"
+    ],
+    "icon": "I",
+    "modelKey": "llama3b",
+    "strictMode": false,
+    "pipeline": "interviewInvites",
+    "version": "1.0.0",
+    "systemPrompt": "Interview Invites Agent: builds calendar invites from a schedule in code."
+  },
+  {
+    "id": "agent-data-quality",
+    "name": "HR Data Quality Agent",
+    "category": "HR Ops",
+    "desc": "Checks any HR spreadsheet for duplicates, missing values, invalid emails and phone numbers, impossible dates, text in number columns and unusual values, with an Excel issue report.",
+    "starters": [
+      "Check the attached tracker for data issues",
+      "Find duplicates and missing values in this sheet",
+      "Is this employee master ready to upload to payroll?"
+    ],
+    "icon": "Q",
+    "modelKey": "llama3b",
+    "strictMode": false,
+    "pipeline": "dataQuality",
+    "version": "1.0.0",
+    "systemPrompt": "HR Data Quality Agent: checks a spreadsheet in code."
+  },
+  {
+    "id": "agent-exit-pack",
+    "name": "Exit Pack Agent",
+    "category": "HR Ops",
+    "desc": "Prepares the relieving letter, experience letter, a 10-point exit checklist and an email draft for each exiting employee in your spreadsheet.",
+    "starters": [
+      "Prepare exit packs for everyone in the attached sheet",
+      "Prepare the exit pack for Vikram Rao",
+      "Prepare exit packs for EMP245 and EMP278"
+    ],
+    "icon": "X",
+    "modelKey": "llama3b",
+    "strictMode": false,
+    "pipeline": "exitPack",
+    "version": "1.0.0",
+    "systemPrompt": "Exit Pack Agent: prepares exit documents from a spreadsheet in code."
   }
 ];
 

@@ -10,11 +10,11 @@
   window.__logmark_widget_loaded = true;
 
   // Retrieve parameters
-  const profileId = window.LOGMARK_WIDGET_ID;
-  const vercelUrl = window.LOGMARK_URL || 'https://www.logmark-ai.com';
+  const profileId = window.SLM_FORGE_WIDGET_ID;
+  const vercelUrl = window.SLM_FORGE_URL || 'https://www.logmark-ai.com';
   
   if (!profileId) {
-    console.error('[Logmark Widget] Error: window.LOGMARK_WIDGET_ID is not configured.');
+    console.error('[Logmark Widget] Error: window.SLM_FORGE_WIDGET_ID is not configured.');
     return;
   }
 

@@ -1,0 +1,17 @@
+{
+  "id": "agent-exit-pack",
+  "name": "Exit Pack Agent",
+  "category": "HR Ops",
+  "desc": "Prepares the relieving letter, experience letter, a 10-point exit checklist and an email draft for each exiting employee in your spreadsheet.",
+  "starters": [
+    "Prepare exit packs for everyone in the attached sheet",
+    "Prepare the exit pack for Vikram Rao",
+    "Prepare exit packs for EMP245 and EMP278"
+  ],
+  "icon": "X",
+  "modelKey": "llama3b",
+  "strictMode": false,
+  "pipeline": "exitPack",
+  "version": "1.0.0",
+  "systemPrompt": "Exit Pack Agent: prepares exit documents from a spreadsheet in code."
+}

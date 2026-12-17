@@ -6,3 +6,18 @@ scratch/
 bin/llama-server.exe
 bin/*.gguf
 bin/
+
+# SECURITY: never commit secrets, private keys, or license tooling
+*.pem
+*.key
+scratch/keygen*.js
+scratch/keygen.html
+
+# PII / session data — must never be committed
+conversations/
+Recruitment Use Case/
+backend/temp/
+resources/test_output_report.*
+
+# Deployment artifacts
+.vercel/

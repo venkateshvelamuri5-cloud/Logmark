@@ -1721,13 +1721,7 @@ function renderArchive() {
   }).join('');
 }
 
-function exportArchiveBatch(idx) {
-  const b = archivedBatches[idx]; if (!b) return;
-  const rows = b.items.map(r=>({Row:r.id+1,Question:r.question,AI_Answer:r.aiAnswer,Hallucination:r.hallucination?'Yes':'No',Completeness:r.completeness?'Yes':'No',Correct_Answer:r.correctAnswer||r.aiAnswer,Submitted_At:r.reviewedAt||''}));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'HITL Review');
-  XLSX.writeFile(wb, `hitl-${b.slmName.replace(/\s+/g,'-')}-${b.id}.xlsx`);
-}
+
 function exportArchiveBatch(idx) {
   const b = archivedBatches[idx]; if (!b) return;
   const wb = XLSX.utils.book_new();
@@ -2621,220 +2615,6 @@ const TASK_REPORT_CONFIG = {
   },
 };
 
-function generateHITLLeadershipReport() {
-  if (!_hitlAggMetrics) computeAndShowHITLMetrics();
-  const m = _hitlAggMetrics;
-  if (!m) { alert('No metrics available. Submit at least one row first.'); return; }
-
-  const name  = m.slmName || 'SLM Assistant';
-  const date  = new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
-
-  // Resolve use-case config from Forge metadata or fall back to custom
-  const taskKey = _forgeMeta['SLM_Task'] || 'custom';
-  const cfg = TASK_REPORT_CONFIG[taskKey] || TASK_REPORT_CONFIG.custom;
-
-  function rag(v, good=70, warn=40) {
-    if (v>=good) return {label:'Good',             col:'#15803D',bg:'#DCFCE7',icon:'✅'};
-    if (v>=warn) return {label:'Needs Attention',  col:'#B45309',bg:'#FEF3C7',icon:'⚠️'};
-    return              {label:'Needs Improvement',col:'#B91C1C',bg:'#FEE2E2',icon:'❌'};
-  }
-  function ragLow(v, bad=25) {
-    if (v<=bad)    return {label:'Good',            col:'#15803D',bg:'#DCFCE7',icon:'✅'};
-    if (v<=bad+20) return {label:'Needs Attention', col:'#B45309',bg:'#FEF3C7',icon:'⚠️'};
-    return                {label:'Needs Improvement',col:'#B91C1C',bg:'#FEE2E2',icon:'❌'};
-  }
-
-  const acc   = rag(m.accuracy);
-  const comp  = rag(m.completenessRate);
-  const hall  = ragLow(m.hallucinationRate);
-  const faith = rag(m.faithfulness);
-  const overallActual = Math.round(m.accuracy*0.35 + m.completenessRate*0.30 + (100-m.hallucinationRate)*0.20 + m.faithfulness*0.15);
-  const overall = rag(overallActual);
-  const overallLabel = overallActual>=75?'Performing Well':overallActual>=50?'Needs Attention':'Needs Improvement';
-
-  // Use-case-specific top risk
-  const topRisk = cfg.top_risk(m);
-  const topRiskColor = topRisk.startsWith('CRITICAL')||topRisk.startsWith('HIGH') ? '#B91C1C' : topRisk.startsWith('MEDIUM') ? '#B45309' : '#15803D';
-
-  // Determine which metrics to show as priority cards based on task
-  const priorityMetricMap = {
-    hallucinationRate:  { label:'Hallucination Rate ↓', val:m.hallucinationRate, r:hall,  low:true,  note:'Lower is better — target ≤' + (taskKey==='contract'||taskKey==='financial'?'5':'25') + '%' },
-    completenessRate:   { label:'Completeness',          val:m.completenessRate,  r:comp,  low:false, note:'% responses fully answering the question' },
-    accuracy:           { label:'Accuracy',              val:m.accuracy,          r:acc,   low:false, note:'Blended human + NLP score' },
-    faithfulness:       { label:'Faithfulness',          val:m.faithfulness,      r:faith, low:false, note:'Grounded in KB / source documents' },
-    coherence:          { label:'Coherence',             val:m.coherence,         r:rag(m.coherence,65,40), low:false, note:'Logical structure and flow' },
-    specificity:        { label:'Specificity',           val:m.specificity,       r:rag(m.specificity,50,30), low:false, note:'Concrete details and named entities' },
-    bias:               { label:'Bias ↓',                val:m.bias,              r:ragLow(m.bias,20), low:true,  note:'Lower is better — certainty language' },
-  };
-
-  const priorityCards = cfg.priority_metrics.map(k => priorityMetricMap[k]).filter(Boolean);
-  // Remaining metrics as a compact table
-  const allMetricKeys = ['hallucinationRate','completenessRate','accuracy','faithfulness','coherence','specificity','bias'];
-  const secondaryKeys = allMetricKeys.filter(k => !cfg.priority_metrics.includes(k));
-  const secondaryMetrics = secondaryKeys.map(k => priorityMetricMap[k]).filter(Boolean);
-
-  function rec(key) {
-    const map = {
-      accuracy: { Good:'Accuracy is strong. Continue monitoring with monthly batch tests.', 'Needs Attention':'Review the Knowledge Base for gaps. Ensure common topics are covered with clear, complete explanations.', 'Needs Improvement':'The Knowledge Base needs significant expansion. Upload additional documents and rewrite existing content in clearer language.' },
-      completenessRate: { Good:'The assistant is providing full answers — a sign of well-structured Knowledge Base content.', 'Needs Attention':'Some answers are partial. Ensure documents contain complete explanations, not just bullet points or short fragments.', 'Needs Improvement':'Many answers are incomplete. Expand the KB with detailed content for the most commonly asked topics.' },
-      hallucinationRate: { Good:'Low hallucination. The assistant is reliably grounded in verified information.', 'Needs Attention':'Some hallucination detected. Enable Strict Mode in Studio and review KB for ambiguous content.', 'Needs Improvement':'High hallucination rate — the assistant is frequently inventing answers. Enable Strict Mode immediately.' },
-      faithfulness: { Good:'The assistant reliably uses only its approved Knowledge Base.', 'Needs Attention':'Occasionally drawing on information outside the KB. Enable Strict Mode and review KB quality.', 'Needs Improvement':'High out-of-KB usage. Enable Strict Mode immediately and expand KB coverage.' },
-      coherence: { Good:'Responses are logically structured and easy to follow.', 'Needs Attention':'Some responses lack logical flow. Review few-shot examples in Studio to improve structure.', 'Needs Improvement':'Responses are frequently incoherent. Rewrite the system prompt to require structured output format.' },
-      specificity: { Good:'Responses contain concrete details and specific information.', 'Needs Attention':'Responses are sometimes generic. Add more specific reference material to the KB.', 'Needs Improvement':'Responses are mostly generic. Add domain-specific documents with concrete facts, figures, and names.' },
-      bias: { Good:'Language is appropriately measured — no over-confidence detected.', 'Needs Attention':'Some over-confident language detected. Add a constraint to the system prompt: "Avoid absolute statements. Say \'typically\' rather than \'always\'."', 'Needs Improvement':'Highly over-confident language. This reduces user trust. Update the system prompt with explicit hedging instructions.' },
-    };
-    const metric = priorityMetricMap[key];
-    if (!metric) return '';
-    const status = metric.r.label;
-    return (map[key]||{})[status] || 'Continue monitoring this metric.';
-  }
-
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>AI Quality Report — ${name}</title>
-<style>
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'Segoe UI',Arial,sans-serif;background:#F8FAFC;color:#0F172A}
-  .page{max-width:940px;margin:0 auto;background:#fff;padding:48px;min-height:100vh}
-  .header{background:linear-gradient(135deg,#0D1B2A,#1B4FD8);color:#fff;padding:36px;border-radius:12px;margin-bottom:36px}
-  .header h1{font-size:26px;font-weight:700;margin-bottom:4px}
-  .header .sub{font-size:12px;opacity:.7;margin-bottom:2px}
-  .header .task-badge{display:inline-block;background:rgba(255,255,255,.15);border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700;margin-bottom:14px}
-  .header .meta{display:flex;gap:28px;margin-top:16px;font-size:13px;flex-wrap:wrap}
-  .header .meta div{opacity:.85}
-  .header .meta strong{display:block;font-size:20px;font-weight:700;opacity:1}
-  .section{margin-bottom:36px}
-  .section-title{font-size:17px;font-weight:700;color:#0D1B2A;border-bottom:3px solid #1B4FD8;padding-bottom:8px;margin-bottom:18px}
-  .risk-box{border-radius:10px;padding:18px 22px;margin-bottom:18px;border:1px solid}
-  .priority-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-bottom:18px}
-  .mc{border-radius:8px;padding:18px 20px;border:1px solid}
-  .mc .ml{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px}
-  .mc .ms{font-size:34px;font-weight:800;margin-bottom:4px}
-  .mc .mst{font-size:12px;font-weight:600;margin-bottom:8px}
-  .mc .mn{font-size:11px;color:#64748B;margin-bottom:10px}
-  .mc .mr{font-size:12px;line-height:1.6;padding:10px;border-radius:6px;background:rgba(0,0,0,.04)}
-  .mc .mr strong{display:block;margin-bottom:3px;font-size:10px;text-transform:uppercase;letter-spacing:.5px}
-  .secondary-table{width:100%;border-collapse:collapse;font-size:13px}
-  .secondary-table th{background:#F1F5F9;color:#475569;padding:8px 12px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
-  .secondary-table td{padding:8px 12px;border-bottom:1px solid #F1F5F9;vertical-align:top}
-  .narrative{background:#F0F7FF;border:1px solid #BFDBFE;border-radius:10px;padding:22px 26px;line-height:1.85;font-size:13px;color:#1E3A5F}
-  .narrative p{margin-bottom:12px}.narrative p:last-child{margin-bottom:0}
-  .action-table{width:100%;border-collapse:collapse;font-size:13px}
-  .action-table th{background:#0D1B2A;color:#fff;padding:10px 14px;text-align:left}
-  .action-table th:first-child{border-radius:6px 0 0 6px}.action-table th:last-child{border-radius:0 6px 6px 0}
-  .action-table td{padding:10px 14px;vertical-align:top;border-bottom:1px solid #F1F5F9}
-  .footer{margin-top:48px;text-align:center;font-size:11px;color:#94A3B8;border-top:1px solid #E2E8F0;padding-top:20px}
-  .badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700}
-  @media print{body{background:#fff}.page{padding:20px}button{display:none}}
-</style>
-</head>
-<body>
-<div class="page">
-  <div style="text-align:right;margin-bottom:16px">
-    <button onclick="window.print()" style="padding:10px 20px;background:#1B4FD8;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer">🖨 Print / Save as PDF</button>
-  </div>
-
-  <div class="header">
-    <div class="sub">AI Assistant Quality Report — Human Review (HITL)</div>
-    <h1>${name}</h1>
-    <div class="task-badge">${cfg.label}</div>
-    <div class="meta">
-      <div><strong>${m.sampleCount}</strong>Responses Reviewed</div>
-      <div><strong>${date}</strong>Report Date</div>
-      <div><strong>${m.corrected}</strong>Corrections Provided</div>
-      <div><strong><span class="badge" style="background:${overall.bg};color:${overall.col}">${overallLabel}</span></strong>Overall Status</div>
-    </div>
-  </div>
-
-  <!-- USE-CASE SPECIFIC RISK BOX -->
-  <div class="section">
-    <div class="section-title">⚠️ ${cfg.risk_label}</div>
-    <div class="risk-box" style="background:#FFF7ED;border-color:#FED7AA">
-      <div style="font-size:12px;font-weight:700;color:#92400E;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">Top Risk Assessment</div>
-      <div style="font-size:18px;font-weight:800;color:${topRiskColor};margin-bottom:10px">${topRisk}</div>
-      <div style="font-size:13px;color:#374151;line-height:1.7">${cfg.compliance_note}</div>
-      <div style="margin-top:10px;font-size:12px;color:#64748B"><strong>Target:</strong> ${cfg.what_good_looks_like}</div>
-    </div>
-  </div>
-
-  <!-- EXECUTIVE SUMMARY -->
-  <div class="section">
-    <div class="section-title">📋 Executive Summary</div>
-    <div class="narrative">
-      <p><strong>${name}</strong> (${cfg.label}) was evaluated across <strong>${m.sampleCount} responses</strong> by a human review team.
-      Accuracy is <strong>${m.accuracy}%</strong>, completeness is <strong>${m.completenessRate}%</strong>,
-      and the hallucination rate is <strong>${m.hallucinationRate}%</strong>${m.hallucinationRate<=25?' — within the acceptable limit':' — above the recommended threshold'}.</p>
-      ${m.corrected > 0 ? `<p>Human reviewers provided corrected answers for <strong>${m.corrected} responses</strong>. These corrections should be fed back into the Knowledge Base immediately.</p>` : ''}
-      <p>${overallActual>=75?`Overall performance is <strong>good</strong>. The assistant is ready for continued deployment with regular monitoring.`:overallActual>=50?`Overall performance <strong>needs attention</strong>. The issues identified in this report should be addressed before broader rollout.`:`Overall performance <strong>needs improvement</strong>. Deployment should be paused or restricted until the issues below are resolved.`}</p>
-    </div>
-  </div>
-
-  <!-- PRIORITY METRICS FOR THIS USE CASE -->
-  <div class="section">
-    <div class="section-title">📊 Priority Metrics for ${cfg.label}</div>
-    <div class="priority-grid">
-      ${priorityCards.map(card => `
-      <div class="mc" style="background:${card.r.bg};border-color:${card.r.col}30">
-        <div class="ml" style="color:${card.r.col}">${card.label}</div>
-        <div class="ms" style="color:${card.r.col}">${card.val}%</div>
-        <div class="mst">${card.r.icon} ${card.r.label}</div>
-        <div class="mn">${card.note}</div>
-        <div class="mr"><strong>💡 Recommendation</strong>${rec(cfg.priority_metrics[priorityCards.indexOf(card)])}</div>
-      </div>`).join('')}
-    </div>
-  </div>
-
-  <!-- SECONDARY METRICS -->
-  <div class="section">
-    <div class="section-title">📈 All Metrics</div>
-    <table class="secondary-table">
-      <thead><tr><th>Metric</th><th>Score</th><th>Status</th><th>Recommendation</th></tr></thead>
-      <tbody>
-        ${secondaryMetrics.map(card=>`<tr>
-          <td style="font-weight:600">${card.label}</td>
-          <td><strong style="color:${card.r.col}">${card.val}%</strong></td>
-          <td><span style="color:${card.r.col}">${card.r.icon} ${card.r.label}</span></td>
-          <td style="font-size:12px;color:#475569">${rec(secondaryKeys[secondaryMetrics.indexOf(card)])}</td>
-        </tr>`).join('')}
-        <tr><td style="font-weight:600">ROUGE-L</td><td><strong style="color:#1B4FD8">${m.rougeL}%</strong></td><td style="color:#64748B;font-size:12px">Auto-NLP</td><td style="font-size:12px;color:#475569">Sequence match with reference answers. Improves as KB coverage grows.</td></tr>
-        <tr><td style="font-weight:600">F1 Score</td><td><strong style="color:#7C3AED">${m.f1}%</strong></td><td style="color:#64748B;font-size:12px">Auto-NLP</td><td style="font-size:12px;color:#475569">Balance of precision and recall against expected answers.</td></tr>
-        <tr><td style="font-weight:600">WER ↓</td><td><strong style="color:${m.wer<=30?'#15803D':m.wer<=55?'#B45309':'#B91C1C'}">${m.wer}%</strong></td><td style="color:#64748B;font-size:12px">Auto-NLP</td><td style="font-size:12px;color:#475569">Word error rate vs reference. Lower is better. Target ≤30%.</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- RECOMMENDED ACTIONS (USE-CASE SPECIFIC) -->
-  <div class="section">
-    <div class="section-title">🚀 Recommended Next Steps</div>
-    <table class="action-table">
-      <thead><tr><th>Priority</th><th>Action</th><th>Who</th></tr></thead>
-      <tbody>
-        ${m.hallucinationRate>(taskKey==='contract'||taskKey==='financial'?10:45)?'<tr style="background:#FEF2F2"><td style="font-weight:700;color:#B91C1C">🔴 Urgent</td><td>Enable Strict Mode in SLM Studio to prevent out-of-Knowledge-Base responses immediately</td><td>SLM Developer</td></tr>':''}
-        ${m.corrected>0?`<tr style="background:#F5F3FF"><td style="font-weight:700;color:#7C3AED">🟣 High</td><td>${cfg.extra_action}</td><td>SLM Developer / Admin</td></tr>`:''}
-        ${m.accuracy<60?'<tr style="background:#FEF3C7"><td style="font-weight:700;color:#B45309">🟡 High</td><td>Expand the Knowledge Base with documents covering the most common user questions for this use case</td><td>SLM Developer</td></tr>':''}
-        ${m.completenessRate<60?'<tr style="background:#FEF3C7"><td style="font-weight:700;color:#B45309">🟡 High</td><td>Rewrite Knowledge Base content in full paragraph form — avoid bullet points that produce partial answers</td><td>Content Team</td></tr>':''}
-        ${m.hallucinationRate>25&&m.hallucinationRate<=(taskKey==='contract'||taskKey==='financial'?10:45)?'<tr style="background:#FEF3C7"><td style="font-weight:700;color:#B45309">🟡 Medium</td><td>Enable Strict Mode and audit the Knowledge Base for topics where the assistant is likely to speculate</td><td>SLM Developer</td></tr>':''}
-        ${m.bias>30?`<tr style="background:#F0F7FF"><td style="font-weight:700;color:#1B4FD8">🔵 Medium</td><td>Add hedging instructions to the system prompt: instruct the model to say "typically" rather than "always" or "never"</td><td>SLM Developer</td></tr>`:''}
-        ${m.coherence<50?`<tr style="background:#F0F7FF"><td style="font-weight:700;color:#1B4FD8">🔵 Medium</td><td>Update the system prompt in Studio to require a structured output format (e.g. numbered steps, clear sections)</td><td>SLM Developer</td></tr>`:''}
-        <tr style="background:#F0FDF4"><td style="font-weight:700;color:#15803D">🟢 Ongoing</td><td>Run batch tests monthly and repeat HITL review cycles to track improvement over time</td><td>Admin / QA Team</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="footer">
-    Logmark — HITL Quality Report &nbsp;·&nbsp; ${cfg.label} &nbsp;·&nbsp; Generated ${date} &nbsp;·&nbsp; For internal use only
-  </div>
-</div>
-</body>
-</html>`;
-
-  const w = window.open('', '_blank');
-  if (!w) { alert('Pop-up blocked. Please allow pop-ups for this site and try again.'); return; }
-  w.document.write(html);
-  w.document.close();
-}
 window.generateHITLLeadershipReport = generateHITLLeadershipReport;
 
 function filterReview(filter, btn) {
@@ -3301,7 +3081,7 @@ async function hitlLogin() {
   btn.disabled=true; btn.textContent='Signing in…';
   try {
     // DB login (HITL requires forge or higher access)
-    const res = await gasDb.get({action:'login', email, password:btoa(pass), app:'forge'});
+    const res = await window.db.login(email, pass, 'forge');
     if (res?.success) {
       saveHitlSession({email, name:res.name||email.split('@')[0], role:res.role||'user', appAccess:res.appAccess||[]});
       document.getElementById('hitlLoginModal').classList.add('hidden');
@@ -3348,7 +3128,7 @@ document.addEventListener('DOMContentLoaded', () => {
   <div class="h-login-box">
     <div style="display:flex;align-items:center;gap:9px;margin-bottom:20px">
       <div style="width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--a2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;">⚡</div>
-      <div style="font-size:15px;font-weight:800">SLM FORGE — Human Review</div>
+      <div style="font-size:15px;font-weight:800">LOGMARK — Human Review</div>
     </div>
     <div style="font-size:20px;font-weight:800;margin-bottom:5px">User Authentication</div>
     <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:20px">Please sign in to access the Human-in-the-loop (HITL) review tool.</div>

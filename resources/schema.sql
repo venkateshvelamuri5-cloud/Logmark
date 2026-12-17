@@ -146,3 +146,23 @@ CREATE INDEX IF NOT EXISTS idx_rlhf_profile    ON rlhf_feedback(profile_id);
 CREATE INDEX IF NOT EXISTS idx_rlhf_signal     ON rlhf_feedback(signal);
 CREATE INDEX IF NOT EXISTS idx_rlhf_promoted   ON rlhf_feedback(promoted_to_gold);
 CREATE INDEX IF NOT EXISTS idx_rlhf_timestamp  ON rlhf_feedback(created_at);
+
+-- 12. Assistant Dependency Edges (Knowledge Mesh)
+-- Nodes = slm_profiles, edges = delegation relationships.
+-- When a parent assistant's own KB misses, retrieval is delegated to its
+-- children in priority order (lower number = higher priority). KBs are
+-- referenced by id, never duplicated.
+CREATE TABLE IF NOT EXISTS assistant_edges (
+  id SERIAL PRIMARY KEY,
+  parent_id TEXT NOT NULL,
+  child_id TEXT NOT NULL,
+  priority INTEGER DEFAULT 0,
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT fk_edge_parent FOREIGN KEY (parent_id) REFERENCES slm_profiles(id) ON DELETE CASCADE,
+  CONSTRAINT fk_edge_child FOREIGN KEY (child_id) REFERENCES slm_profiles(id) ON DELETE CASCADE,
+  CONSTRAINT unique_edge UNIQUE (parent_id, child_id),
+  CONSTRAINT no_self_edge CHECK (parent_id <> child_id)
+);
+CREATE INDEX IF NOT EXISTS idx_edges_parent ON assistant_edges(parent_id);
+CREATE INDEX IF NOT EXISTS idx_edges_child ON assistant_edges(child_id);

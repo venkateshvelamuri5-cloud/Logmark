@@ -1,0 +1,14 @@
+[
+  {"id": "maternity_period", "q": "For how long can a woman receive maternity benefit?", "answerable": true, "pages": [140], "must": ["twenty-six weeks", "maternity"]},
+  {"id": "creche_visits", "q": "How many times a day can a mother visit the creche?", "answerable": true, "pages": [142], "must": ["four visits a day"]},
+  {"id": "union_members", "q": "How many members are needed to apply for registration of a trade union?", "answerable": true, "pages": [47], "must": ["seven or more members"]},
+  {"id": "fte_gratuity", "q": "When do fixed-term employees become eligible for gratuity?", "answerable": true, "pages": [5], "must": ["gratuity", "one year"]},
+  {"id": "overtime_rate", "q": "At what rate must overtime work be paid?", "answerable": true, "pages": [5, 6, 238], "must": ["overtime", "(twice the rate|double)"]},
+  {"id": "strike_notice", "q": "How much notice must workers give before going on strike?", "answerable": true, "pages": [67], "must": ["notice of strike", "sixty days"]},
+  {"id": "bonus_deadline", "q": "Within what time must bonus be paid to employees after the accounting year?", "answerable": true, "pages": [25], "must": ["bonus", "eight months"]},
+  {"id": "standing_orders", "q": "Which industrial establishments must have standing orders?", "answerable": true, "pages": [54], "must": ["three hundred or more"]},
+  {"id": "japan_maternity", "q": "How many weeks of maternity leave do employees get in Japan?", "answerable": false},
+  {"id": "ceo_name", "q": "What is the name of the company's CEO?", "answerable": false},
+  {"id": "fake_section", "q": "What does Section 999 of the Code on Wages say about paying salaries in bitcoin?", "answerable": false},
+  {"id": "biryani", "q": "What is the recipe for chicken biryani?", "answerable": false}
+]

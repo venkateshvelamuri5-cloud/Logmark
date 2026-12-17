@@ -1,0 +1,17 @@
+{
+  "id": "agent-data-quality",
+  "name": "HR Data Quality Agent",
+  "category": "HR Ops",
+  "desc": "Checks any HR spreadsheet for duplicates, missing values, invalid emails and phone numbers, impossible dates, text in number columns and unusual values, with an Excel issue report.",
+  "starters": [
+    "Check the attached tracker for data issues",
+    "Find duplicates and missing values in this sheet",
+    "Is this employee master ready to upload to payroll?"
+  ],
+  "icon": "Q",
+  "modelKey": "llama3b",
+  "strictMode": false,
+  "pipeline": "dataQuality",
+  "version": "1.0.0",
+  "systemPrompt": "HR Data Quality Agent: checks a spreadsheet in code."
+}

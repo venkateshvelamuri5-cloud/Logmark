@@ -1,4 +1,6 @@
 import os
+import re
+import uuid
 import shutil
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,19 +13,32 @@ import pandas as pd
 
 app = FastAPI(title="Logmark Backend API", version="1.0.0")
 
-# Enable CORS for local Electron app access
+# SECURITY: restrict CORS to the local Electron app origins only
+ALLOWED_ORIGINS = [
+    "http://127.0.0.1:49152",
+    "http://localhost:49152",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 TEMP_DIR = os.path.join(os.path.dirname(__file__), "temp")
 os.makedirs(TEMP_DIR, exist_ok=True)
 
 SUPPORTED_EXTENSIONS = [".pdf", ".docx", ".xlsx", ".xls", ".csv", ".txt", ".md", ".json"]
+
+
+def _safe_upload_path(filename: str) -> str:
+    """Sanitize an uploaded filename: strip directory components and unsafe
+    characters, cap length, and prefix a unique id to avoid collisions."""
+    base = os.path.basename(filename or "")
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", base)[:120] or "upload"
+    return os.path.join(TEMP_DIR, f"{uuid.uuid4().hex}_{base}")
 
 @app.get("/api/health")
 async def health_check():
@@ -44,7 +59,7 @@ async def generate_qa(
             detail=f"Unsupported file format. Supported types: {', '.join(SUPPORTED_EXTENSIONS)}"
         )
     
-    file_path = os.path.join(TEMP_DIR, file.filename)
+    file_path = _safe_upload_path(file.filename)
     try:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
@@ -80,7 +95,7 @@ async def download_qa_excel(
             detail=f"Unsupported file format. Supported types: {', '.join(SUPPORTED_EXTENSIONS)}"
         )
         
-    file_path = os.path.join(TEMP_DIR, file.filename)
+    file_path = _safe_upload_path(file.filename)
     try:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
@@ -102,7 +117,8 @@ async def download_qa_excel(
         df = df[["chunk_index", "pages", "question", "answer"]]
         df.columns = ["Chunk ID", "Source Page(s)", "Gold Standard Question", "Ground Truth Answer"]
         
-        output_filename = f"gold_standard_{os.path.splitext(file.filename)[0]}.xlsx"
+        safe_base = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(file.filename or ""))[:120] or "upload"
+        output_filename = f"gold_standard_{os.path.splitext(safe_base)[0]}.xlsx"
         output_path = os.path.join(TEMP_DIR, output_filename)
         df.to_excel(output_path, index=False)
         
@@ -133,7 +149,7 @@ async def generate_eval_dataset(
             detail=f"Unsupported file format. Supported types: {', '.join(SUPPORTED_EXTENSIONS)}"
         )
 
-    file_path = os.path.join(TEMP_DIR, file.filename)
+    file_path = _safe_upload_path(file.filename)
     try:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)

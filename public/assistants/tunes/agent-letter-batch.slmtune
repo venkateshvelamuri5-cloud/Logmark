@@ -1,0 +1,17 @@
+{
+  "id": "agent-letter-batch",
+  "name": "Letter Batch Agent",
+  "category": "HR Ops",
+  "desc": "Turns a joiners or employees spreadsheet into one Word letter per person (offer, appointment, confirmation, relieving or experience) plus an email draft for each. Runs on this computer; nothing is sent.",
+  "starters": [
+    "Create offer letters for everyone in the attached sheet",
+    "Create appointment letters for the attached joiners",
+    "Create offer letters for Nikhil and Pooja only"
+  ],
+  "icon": "B",
+  "modelKey": "llama3b",
+  "strictMode": false,
+  "pipeline": "letterBatch",
+  "version": "1.0.0",
+  "systemPrompt": "Letter Batch Agent: generates letters from a spreadsheet in code."
+}

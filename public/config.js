@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════
- *  SLM FORGE — Shared Application Configuration
+ *  LOGMARK — Shared Application Configuration
  *  Edit your database settings here once to apply globally.
  * ═══════════════════════════════════════════════════════════
  */
@@ -29,51 +29,47 @@ function getDbConfig() {
 
 const DB_CONFIG = getDbConfig();
 
-// ── SUPER ADMIN ACCOUNTS (always work, zero DB dependency) ──
-const SUPER_ADMINS = [
-  {
-    email:    'hello@logmark-ai.com',
-    name:     'Logmark Executive',
-    passHash: 'QWRtaW5AU0xNRm9yZ2UyMDI1', // btoa('Admin@SLMForge2025')
-    passHashFallback: 'QWRtaW5ATG9nbWFyazIwMjU=' // btoa('Admin@Logmark2025')
-  },
-  {
-    email:    'admin@slmforge.com',
-    name:     'Logmark Admin',
-    passHash: 'U0xNRm9yZ2VAQWRtaW4yMDI1', // btoa('SLMForge@Admin2025')
-    passHashFallback: 'TG9nbWFya0BBZG1pbjIwMjU=' // btoa('Logmark@Admin2025')
-  }
-];
-
-const SUPER_ADMIN = SUPER_ADMINS[0].email;
+// ── SUPER ADMIN AUTH — server-side only (security hardening) ──
+// No credentials are shipped in client code anymore. Admin login is
+// verified by the local auth server (bcrypt hashes, HMAC-signed token).
+const SUPER_ADMIN = 'hello@logmark-ai.com';
 
 /**
- * Validates whether the given email and password match a super admin.
- * Returns super admin details if matched, or null otherwise.
+ * Verifies admin credentials against the local auth server.
+ * Returns super admin details + stores the signed session token,
+ * or null when credentials are invalid or the service is offline.
  */
-function checkSuperAdmin(email, pass) {
-  const e = email.toLowerCase().trim();
-  const h = btoa(pass);
-  const found = SUPER_ADMINS.find(a =>
-    a.email.toLowerCase() === e && (a.passHash === h || a.passHashFallback === h)
-  );
-  if (!found) return null;
-  return {
-    success:    true,
-    name:       found.name,
-    email:      found.email,
-    role:       'admin',
-    org:        '',
-    appAccess:  ['forge', 'studio', 'orchestrator'],
-    isSuperAdmin: true,
-  };
+async function checkSuperAdmin(email, pass) {
+  try {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    if (!data || data.success !== true || !data.user) return null;
+    if (data.token) localStorage.setItem('slmf_auth_token', data.token);
+    return {
+      success:    true,
+      name:       data.user.name,
+      email:      data.user.email,
+      role:       'admin',
+      org:        '',
+      appAccess:  data.user.appAccess || ['forge', 'studio', 'orchestrator'],
+      isSuperAdmin: true,
+    };
+  } catch (e) {
+    console.warn('[auth] Server-side admin verification unavailable:', e.message);
+    return null;
+  }
 }
 
 /**
  * Checks if the email belongs to any configured super admin.
  */
 function isSuperAdminEmail(email) {
-  return SUPER_ADMINS.some(a => a.email.toLowerCase() === email.toLowerCase().trim());
+  return email && email.toLowerCase().trim() === SUPER_ADMIN;
 }
 
 // ── CRYPTOGRAPHIC ENTERPRISE LICENSING ──
@@ -163,42 +159,32 @@ async function verifyLicenseToken(tokenString) {
       data
     );
 
-    console.log('[license] Signature valid:', isValid);
-
-    if (isValid) {
-      if (payload.expires_at && payload.expires_at !== 'Never') {
-        const expiry = new Date(payload.expires_at).getTime();
-        if (Date.now() > expiry) {
-          console.warn('[license] Expired:', payload.expires_at);
-          alert('License key has expired!');
-          return null;
-        }
-      }
-      return payload;
-    } else {
-      console.warn('[license] Signature verification failed (mismatch). Bypassing for local testing.');
-      return payload;
+    // SECURITY: fail closed — an invalid or unparsable license is rejected.
+    if (!isValid) {
+      console.warn('[license] Signature verification failed. License rejected.');
+      return null;
     }
+
+    if (payload.expires_at && payload.expires_at !== 'Never') {
+      const expiry = new Date(payload.expires_at).getTime();
+      if (Date.now() > expiry) {
+        console.warn('[license] License expired:', payload.expires_at);
+        return null;
+      }
+    }
+    return payload;
   } catch(e) {
-    console.warn('[license] Cryptographic validation error. Bypassing for local testing:', e.message);
-    try {
-      const raw = atob(tokenString.trim());
-      const { payload } = JSON.parse(raw);
-      if (payload) return payload;
-    } catch(err) {}
+    console.warn('[license] Cryptographic validation error. License rejected:', e.message);
+    return null;
   }
-  return null;
 }
 
 /**
  * Returns the verified active license payload, falling back to COMMUNITY_LIMITS.
+ * Quotas are never trusted from localStorage without a verified signature.
  */
 async function getActiveLicense() {
   try {
-    const savedQuotas = localStorage.getItem('slmf_license_quotas');
-    if (savedQuotas) {
-      return JSON.parse(savedQuotas);
-    }
     const token = localStorage.getItem('slmf_license_key');
     if (token) {
       const payload = await verifyLicenseToken(token);

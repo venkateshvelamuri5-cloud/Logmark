@@ -3,14 +3,40 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<script src="kb-store.js"></script>
+<script src="personas.js"></script>
 <script src="config.js"></script>
 <script src="resources/bcrypt.js"></script>
 <script src="pdfjs/pdf.min.js"></script>
+<script src="engine-client.js"></script>
+<script src="writing-style.js"></script>
+<script src="hr-agents.js"></script>
 <script src="pdfjs/chart.js"></script>
 <script src="assistants/profiles.js"></script>
 <script src="pdfjs/pptxgen.bundle.js"></script>
 <title>Logmark — Workspace</title>
 <script>
+window.developerMode = false;
+function toggleDevMode() {
+  window.developerMode = !window.developerMode;
+  document.body.classList.toggle('simple', !window.developerMode);
+  try { localStorage.setItem('slmforge_advanced', window.developerMode ? 'true' : 'false'); } catch (e) {}
+  if (!window.developerMode && window.refreshSimpleMode) window.refreshSimpleMode();
+  const thumb = document.getElementById('devToggleThumb');
+  const track = document.getElementById('devToggle');
+  if (window.developerMode) {
+    thumb.style.left = '18px';
+    thumb.style.background = '#fff';
+    track.style.background = 'var(--accent)';
+    track.style.borderColor = 'var(--accent)';
+  } else {
+    thumb.style.left = '2px';
+    thumb.style.background = 'var(--text3)';
+    track.style.background = 'var(--surface2)';
+    track.style.borderColor = 'var(--border)';
+  }
+}
+
 function setComputeMode(mode) {
   localStorage.setItem('slmforge_compute_mode', mode);
   const localBtn = document.getElementById('toggleComputeLocal');
@@ -711,6 +737,101 @@ function makeMascotTransparent() {
 }
 window.makeMascotTransparent = makeMascotTransparent;
 </script>
+<style id="simpleModeCss">
+/* Simple mode (default): advanced and developer controls are hidden with CSS
+   only. Turning on "Advanced" in the top bar shows the full interface again;
+   every control stays in the page, so nothing stops working. */
+body.simple .tb-tab[data-adv],
+body.simple .tb-status,
+body.simple #gcpToggleContainer,
+body.simple #activeBrainBox,
+body.simple #unloadModelBtn,
+body.simple #logmarkCloudToggleContainer,
+body.simple #liveMetricsBar,
+body.simple #toggleSearch,
+body.simple #chatBadge.idle,
+body.simple nav.sidebar,
+body.simple .start-steps.adv-steps,
+body.simple #profileModal .m-field:has(#profileTavilyKey),
+body.simple #profileModal .m-field:has(#profileModelServerUrl),
+body.simple #profileModal .m-field:has(#activeLocalApiUrl),
+body.simple #profileModal .m-field:has(#profileModelServerTriggerUrl) { display: none !important; }
+/* Rarely used tools live behind "More" in simple mode. */
+#toggleMoreTools { display: none !important; }
+.start-steps.simple-steps { display: none; }
+body.simple .start-steps.simple-steps { display: flex; }
+body.simple #toggleMoreTools { display: flex !important; }
+body.simple:not(.show-more) #toggleThink,
+body.simple:not(.show-more) #toggleCode,
+body.simple:not(.show-more) #toggleMeetingBtn { display: none !important; }
+/* Getting-started steps and assistant-specific example questions. */
+.start-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin: -24px 0 28px; font-size: 12px; color: var(--text3); }
+.start-steps b { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 10px; }
+.sg-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; font-size: 13px; text-align: left; cursor: pointer; line-height: 1.5; color: var(--text2); font-weight: 500; min-height: 64px; display: flex; align-items: center; transition: border-color .15s ease, background .15s ease; font-family: inherit; }
+.sg-card:hover, .sg-card:focus-visible { border-color: var(--accent); background: var(--surface3); outline: none; }
+/* Documents this chat searches, with remove buttons. */
+#chatDocsBar { display: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px 0; font-size: 11px; color: var(--text2); }
+#chatDocsBar .chat-doc { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; padding: 3px 4px 3px 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+#chatDocsBar .chat-doc > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chatDocsBar button { border: none; background: none; cursor: pointer; color: var(--text3); font-size: 11px; padding: 2px 6px; border-radius: 10px; font-family: inherit; }
+#chatDocsBar button:hover, #chatDocsBar button:focus-visible { color: #fff; background: var(--danger); outline: none; }
+#chatDocsBar .chat-doc-clear { text-decoration: underline; }
+#chatDocsBar .chat-doc-clear:hover { color: var(--danger); background: none; }
+#newChatBtn { display: none; align-items: center; gap: 4px; margin-left: 8px; padding: 5px 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; }
+#newChatBtn:hover, #newChatBtn:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+body.simple #newChatBtn { display: inline-flex; }
+</style>
+<script>
+// Simple mode is the default; "Advanced" (the former Developer Mode switch)
+// is remembered on this computer.
+(function () {
+  let advanced = false;
+  try { advanced = localStorage.getItem('slmforge_advanced') === 'true'; } catch (e) {}
+  window.developerMode = advanced;
+  document.addEventListener('DOMContentLoaded', function () {
+    document.body.classList.toggle('simple', !advanced);
+    renderStarters(null); // general examples until an assistant is picked
+    // Simple mode opens an assistant by itself (no sidebar to pick from).
+    const warn = document.getElementById('modelWarningText');
+    if (!advanced && warn) warn.textContent = 'Getting your assistant ready…';
+    if (advanced) {
+      const thumb = document.getElementById('devToggleThumb');
+      const track = document.getElementById('devToggle');
+      if (thumb && track) { thumb.style.left = '18px'; thumb.style.background = '#fff'; track.style.background = 'var(--accent)'; track.style.borderColor = 'var(--accent)'; }
+    }
+  });
+})();
+
+function toggleMoreTools() {
+  const on = document.body.classList.toggle('show-more');
+  const b = document.getElementById('toggleMoreTools');
+  if (b) b.textContent = on ? 'Less ▴' : 'More ▾';
+}
+
+// Example questions for the selected assistant (its own "starters", or a set
+// for its category), shown on the empty chat screen.
+const STARTERS_BY_CATEGORY = {
+  'HR Ops': ['What does the attached policy say about leave?', 'Draft an email to the team announcing a policy update', 'Summarise the attached document in five points'],
+  'TA': ['Score the attached résumés against the attached JD', 'Check the attached JD for missing details', 'Draft an interview invitation email'],
+  'Finance': ['Summarise the attached report', 'What are the totals in the attached spreadsheet?', 'List the key figures in this document'],
+};
+const STARTERS_DEFAULT = ['Summarise the attached document', 'What does the attached policy say about leave?', 'Draft an email to the team about an update', 'How many rows in the attached spreadsheet match a condition?'];
+function renderStarters(p) {
+  const grid = document.getElementById('suggestGrid');
+  if (!grid) return;
+  const list = (p && Array.isArray(p.starters) && p.starters.length ? p.starters : (p && STARTERS_BY_CATEGORY[p.category]) || STARTERS_DEFAULT).slice(0, 4);
+  grid.innerHTML = '';
+  list.forEach(function (q) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sg-card';
+    b.textContent = q;
+    b.addEventListener('click', function () { if (typeof useSuggest === 'function') useSuggest(q); });
+    grid.appendChild(b);
+  });
+}
+window.renderStarters = renderStarters;
+</script>
 </head>
 <body>
 
@@ -722,14 +843,20 @@ window.makeMascotTransparent = makeMascotTransparent;
   <div class="tb-divider"></div>
   <div class="tb-tabs">
     <button class="tb-tab active" onclick="goTab('chat',this)">Chat</button>
-    <button class="tb-tab" onclick="goTab('batch',this)">⚡ Bulk Processing</button>
-    <button class="tb-tab" onclick="goTab('marketplace',this)">🏪 Marketplace</button>
+    <button class="tb-tab" data-adv="1" onclick="goTab('batch',this)">⚡ Bulk Processing</button>
+    <button class="tb-tab" onclick="goTab('marketplace',this)">🏪 Assistant Library</button>
     <button class="tb-tab" onclick="if(window.parent && window.parent.startTour){window.parent.startTour();}else{startOnboardingWalkthrough();}" style="background:rgba(0,128,128,0.08);color:var(--accent);border:1px solid rgba(0,128,128,0.2);padding:2px 10px;border-radius:4px;font-size:11px;cursor:pointer;margin-left:8px;">🚀 Guided Tour</button>
   </div>
   <div class="tb-right">
     <div class="tb-status">
       <div class="status-dot" id="statusDot"></div>
       <span id="statusTxt">No model</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-right:12px;">
+      <span style="font-size:11px;font-weight:600;color:var(--text3);" title="Show model, compute, metrics and developer settings">Advanced</span>
+      <div id="devToggle" style="width:36px;height:20px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);position:relative;cursor:pointer;transition:.2s" onclick="toggleDevMode()">
+        <div id="devToggleThumb" style="width:14px;height:14px;border-radius:50%;background:var(--text3);position:absolute;top:2px;left:2px;transition:.2s"></div>
+      </div>
     </div>
     <div class="tb-user" id="tbUser" onclick="openProfileModal()">
       <div class="tb-avatar" id="tbAvatar"></div>
@@ -760,14 +887,14 @@ window.makeMascotTransparent = makeMascotTransparent;
   </div>
   <!-- Strict Mode and Internet toggles — visible once an assistant is active -->
   <div id="strictModePanel" style="display:block;padding:10px 12px;border-top:1px solid var(--border);margin-top:4px">
-    <div style="font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px">Search Scope</div>
-    <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="toggleStrictMode()" title="Restrict responses strictly to your document knowledge base">
+    <div style="font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px">Answers</div>
+    <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="toggleStrictMode()" title="Turn on to answer only from your documents">
       <div id="strictToggle" style="width:36px;height:20px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);position:relative;transition:.2s;flex-shrink:0">
         <div id="strictToggleThumb" style="width:14px;height:14px;border-radius:50%;background:var(--text3);position:absolute;top:2px;left:2px;transition:.2s"></div>
       </div>
       <div>
-        <div id="strictToggleLabel" style="font-size:12px;font-weight:600;color:var(--text2)">Standard Search</div>
-        <div id="strictToggleDesc" style="font-size:10px;color:var(--text3);line-height:1.4">Uses document library + AI reasoning</div>
+        <div id="strictToggleLabel" style="font-size:12px;font-weight:600;color:var(--text2)">Documents + general knowledge</div>
+        <div id="strictToggleDesc" style="font-size:10px;color:var(--text3);line-height:1.4">Turn on to answer only from your documents</div>
       </div>
     </div>
 
@@ -790,7 +917,7 @@ window.makeMascotTransparent = makeMascotTransparent;
   </div>
 
   <div class="sb-footer">
-    <div class="privacy-badge">[Security] All processing is local — no data leaves your device</div>
+    <div class="privacy-badge">🔒 Runs on this computer. Your documents never leave it.</div>
   </div>
 </nav>
 
@@ -804,8 +931,9 @@ window.makeMascotTransparent = makeMascotTransparent;
       <div class="chat-slm-icon" id="chatIcon">[W]</div>
       <div>
         <div class="chat-slm-name" id="chatName">Select an AI Assistant</div>
-        <div class="chat-slm-desc" id="chatDesc">Choose from the sidebar to begin</div>
+        <div class="chat-slm-desc" id="chatDesc">Pick one on the left to begin</div>
       </div>
+      <button type="button" id="newChatBtn" onclick="createNewSession()" title="Start a new chat with no documents from earlier chats">＋ New chat</button>
     </div>
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end;">
       <div id="gcpToggleContainer" style="display: flex; align-items: center; gap: 4px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 3px 6px; box-shadow: var(--shadow);">
@@ -813,8 +941,13 @@ window.makeMascotTransparent = makeMascotTransparent;
         <button id="toggleComputeLocal" onclick="setComputeMode('local')" style="background: var(--brand); border: none; color: white; padding: 3px 10px; border-radius: 12px; font-size: 10px; font-weight: 700; cursor: pointer; transition: all 0.2s ease;">Local</button>
         <button id="toggleComputeGcp" onclick="setComputeMode('gcp')" style="background: transparent; border: none; color: var(--text3); padding: 3px 10px; border-radius: 12px; font-size: 10px; font-weight: 700; cursor: pointer; transition: all 0.2s ease;">GCP VM</button>
       </div>
-      <div style="display: flex; align-items: center; gap: 8px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; box-shadow: var(--shadow);">
-        <span style="font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px;">Active Brain:</span>
+      <div id="chatPersonaBox" title="Same assistant and knowledge, different voice" style="display:none; align-items:center; gap:6px; background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:4px 12px; box-shadow:var(--shadow);">
+        <span style="font-size:10px; font-weight:700; color:var(--text3); text-transform:uppercase; letter-spacing:0.5px;">Persona:</span>
+        <select id="chatPersonaSel" onchange="setChatPersona(this.value)" style="border:none; background:transparent; color:var(--text); font-size:12px; font-weight:700; outline:none; cursor:pointer;"></select>
+        <button type="button" id="chatCompareBtn" onclick="openChatCompare()" title="Ask one question and see 2-3 personas answer side by side" style="border:1px solid var(--border); background:transparent; color:var(--text); font-size:11px; font-weight:700; border-radius:12px; padding:2px 9px; cursor:pointer;">⚖ Compare</button>
+      </div>
+      <div id="activeBrainBox" style="display: flex; align-items: center; gap: 8px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; box-shadow: var(--shadow);">
+        <span style="font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px;">Model:</span>
         <select id="chatModelOverride" onchange="overrideActiveModel(this.value)" style="border: none; background: transparent; color: var(--text); font-size: 12px; font-weight: 700; outline: none; cursor: pointer; padding-right: 4px;">
           <option value="">Please select model</option>
           <optgroup label="Logmark Security Models">
@@ -879,7 +1012,7 @@ window.makeMascotTransparent = makeMascotTransparent;
       <button id="unloadModelBtn" onclick="unloadActiveModelWorkspace()" style="display: none; background: transparent; border: 1px solid var(--border2); color: var(--text); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 600; transition: all 0.2s ease;">Unload Model</button>
       <div id="logmarkCloudToggleContainer" style="display: flex; align-items: center; gap: 8px; margin-left: 10px; background: var(--surface2); padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border);">
         <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 11px; font-weight: 600; color: var(--text2);" title="Execute queries via high-speed Logmark Cloud LPUs. Falls back to local model if offline.">
-          <input type="checkbox" id="logmarkCloudToggle" onchange="toggleLogmarkCloudMode()" style="accent-color: var(--accent);">
+          <input type="checkbox" id="logmarkCloudToggle" onchange="toggleSlmForgeCloudMode()" style="accent-color: var(--accent);">
           <span>☁️ Logmark Cloud</span>
         </label>
       </div>
@@ -898,9 +1031,11 @@ window.makeMascotTransparent = makeMascotTransparent;
         <div class="welcome-state" id="welcomeState" style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:60px 20px 40px 20px; text-align:center; max-width:850px; margin:0 auto;">
           <img id="mascotImg" src="mascot.png" alt="Logmark Mascot" onload="makeMascotTransparent()" style="height:110px; width:auto; margin-bottom:20px; display:none; margin-left:auto; margin-right:auto;">
           <h1 style="font-size:32px; font-weight:700; margin-bottom:8px; color:var(--text); font-family:'Inter',sans-serif; letter-spacing:-0.5px;">Ask your Assistant</h1>
-          <p style="font-size:13px; color:var(--text3); margin-bottom:40px; font-weight:500;">Secure, private-cloud Workspace Assistant. Ask questions about your business documents.</p>
+          <p style="font-size:13px; color:var(--text3); margin-bottom:40px; font-weight:500;">Private AI that runs on this computer. Ask about your documents, or draft letters and emails.</p>
+          <div class="start-steps adv-steps"><span><b>1</b>Pick an assistant on the left</span><span><b>2</b>Attach a file (optional)</span><span><b>3</b>Ask in plain English</span></div>
+          <div class="start-steps simple-steps"><span><b>1</b>Attach a file (optional)</span><span><b>2</b>Ask in plain English</span><span><b>3</b>Turn on &#9997; My style for drafts in your voice</span></div>
           
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; width:100%; margin-bottom:12px;">
+          <div id="suggestGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; width:100%; margin-bottom:12px;">
             <div class="suggest-card" onclick="useSuggest('Generate a quick audit summary from the attached document')" style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:18px; font-size:13px; text-align:left; cursor:pointer; transition:all 0.15s ease; line-height:1.5; color:var(--text2); font-weight:500; display:flex; flex-direction:column; justify-content:center; min-height:68px;" onmouseover="this.style.borderColor='var(--accent)';this.style.background='var(--surface3)';this.style.transform='translateY(-1px)'" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--surface2)';this.style.transform='translateY(0)'">
               Summarize audit reports
             </div>
@@ -944,11 +1079,13 @@ window.makeMascotTransparent = makeMascotTransparent;
           <div class="lm-info" id="lmInfo">Live session metrics</div>
         </div>
 
+        <!-- Documents this chat searches (kept in step with the engine) -->
+        <div id="chatDocsBar" aria-live="polite"></div>
         <!-- Attachment chips appear here when files are attached -->
         <div id="attachChips" class="attach-chips" style="display:none"></div>
         <!-- Model Warning Overlay -->
         <div id="modelWarningOverlay" style="padding: 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; margin-bottom: 12px; box-shadow: var(--shadow);">
-          <div style="font-size: 13px; font-weight: 700; color: var(--text);" id="modelWarningText">Please select an Active Brain.</div>
+          <div style="font-size: 13px; font-weight: 700; color: var(--text);" id="modelWarningText">Pick an assistant on the left to start.</div>
           <button id="modelWarningBtn" onclick="handleWarningAction()" style="display: none; padding: 6px 14px; border-radius: 6px; border: none; background: var(--accent); color: white; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.2s;">Action Button</button>
         </div>
 
@@ -977,6 +1114,9 @@ window.makeMascotTransparent = makeMascotTransparent;
               <button class="toggle-pill" id="toggleThink" onclick="switchToggleBtn('think')" style="display:flex; align-items:center; gap:4px; border-radius:16px; border:1px solid var(--border); background:var(--bg); color:var(--text3); font-size:11px; padding:4px 10px; cursor:pointer; font-weight:600; transition:all 0.2s ease; outline:none;">💡 Think</button>
               <button class="toggle-pill" id="toggleSearch" onclick="switchToggleBtn('search')" style="display:flex; align-items:center; gap:4px; border-radius:16px; border:1px solid var(--border); background:var(--bg); color:var(--text3); font-size:11px; padding:4px 10px; cursor:pointer; font-weight:600; transition:all 0.2s ease; outline:none;">🌐 Search</button>
               <button class="toggle-pill" id="toggleCode" onclick="switchToggleBtn('code')" style="display:flex; align-items:center; gap:4px; border-radius:16px; border:1px solid var(--border); background:var(--bg); color:var(--text3); font-size:11px; padding:4px 10px; cursor:pointer; font-weight:600; transition:all 0.2s ease; outline:none;">>_ Code</button>
+              <button class="toggle-pill" id="toggleMeetingBtn" onclick="toggleMeetingBuddy()" style="display:flex; align-items:center; gap:4px; border-radius:16px; border:1px solid var(--border); background:var(--bg); color:var(--text3); font-size:11px; padding:4px 10px; cursor:pointer; font-weight:600; transition:all 0.2s ease; outline:none;">🎙️ Meeting Mode</button>
+              <button class="toggle-pill" id="toggleStyle" onclick="toggleMyStyle()" title="Use your greeting, sign-off and spelling in drafts (learned in Profile → My Writing Style)" style="display:flex; align-items:center; gap:4px; border-radius:16px; border:1px solid var(--border); background:var(--bg); color:var(--text3); font-size:11px; padding:4px 10px; cursor:pointer; font-weight:600; transition:all 0.2s ease; outline:none;">✍ My style</button>
+              <button class="toggle-pill" id="toggleMoreTools" onclick="toggleMoreTools()" title="Think, Code and Meeting Mode" style="align-items:center; gap:4px; border-radius:16px; border:1px dashed var(--border); background:var(--bg); color:var(--text3); font-size:11px; padding:4px 10px; cursor:pointer; font-weight:600; outline:none;">More ▾</button>
             </div>
             
             <!-- Right Send/Stop -->
@@ -1281,6 +1421,7 @@ window.makeMascotTransparent = makeMascotTransparent;
     <div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:12px;" id="marketCategoryContainer">
       <button class="review-filter-btn active" onclick="selectMarketCategory('All', this)">All</button>
       <button class="review-filter-btn" onclick="selectMarketCategory('HR Ops', this)">📋 HR Ops</button>
+      <button class="review-filter-btn" onclick="selectMarketCategory('HR Transformation', this)">🔄 HR Transformation</button>
       <button class="review-filter-btn" onclick="selectMarketCategory('TA', this)">🔍 Talent Acquisition</button>
       <button class="review-filter-btn" onclick="selectMarketCategory('CTO', this)">💻 CTO Office</button>
       <button class="review-filter-btn" onclick="selectMarketCategory('Sales', this)">🚀 Sales</button>
@@ -1402,6 +1543,64 @@ window.makeMascotTransparent = makeMascotTransparent;
 </div>
 
 <!-- FEEDBACK MODAL -->
+<!-- My personas (user-created, work with every assistant) -->
+<style>
+.pm-btn{border:1px solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;border-radius:6px;padding:3px 9px;cursor:pointer}
+.pm-in{width:100%;box-sizing:border-box;border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:8px;padding:7px 9px;font-size:12px;font-family:inherit}
+.pm-lbl{display:block;font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin:0 0 4px}
+</style>
+<div class="modal-back hidden" id="myPersonaModal" style="z-index:10001;">
+  <div class="modal-card" style="max-width:520px;padding:24px;text-align:left;max-height:88vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+      <div style="font-size:16px;font-weight:800">🎭 My personas</div>
+      <button type="button" class="pm-btn" onclick="closeMyPersonas()">Close</button>
+    </div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:10px">Your personas work with every assistant in your Workspace. A persona changes only the voice. The assistant's knowledge and rules still apply.</div>
+    <div id="myPersonaList"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button type="button" class="pm-btn" onclick="editMyPersona(null)">＋ New persona</button>
+      <button type="button" class="pm-btn" onclick="addMyStarterPersonas()">Add starter personas</button>
+    </div>
+    <div id="myPersonaForm" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:10px;padding:14px">
+      <div id="myPersonaFormTitle" style="font-size:13px;font-weight:700;margin-bottom:10px">New persona</div>
+      <div style="display:grid;grid-template-columns:64px 1fr 1fr;gap:8px">
+        <div><label class="pm-lbl">Icon</label><input class="pm-in" id="myPerIcon" maxlength="8"></div>
+        <div><label class="pm-lbl">Name</label><input class="pm-in" id="myPerName" maxlength="60" placeholder="e.g. Friendly guide"></div>
+        <div><label class="pm-lbl">Tone</label><input class="pm-in" id="myPerTone" list="myPerToneList" maxlength="60" placeholder="e.g. Friendly"><datalist id="myPerToneList"></datalist></div>
+      </div>
+      <div style="margin-top:8px"><label class="pm-lbl">Audience</label><input class="pm-in" id="myPerAudience" maxlength="120" placeholder="e.g. New joiners, non-technical"></div>
+      <div style="margin-top:8px"><label class="pm-lbl">Style instructions</label><textarea class="pm-in" id="myPerInstr" rows="3" maxlength="1500" placeholder="How should answers sound? e.g. Short sentences, end with a next step."></textarea></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <div><label class="pm-lbl">Temperature (optional)</label><input class="pm-in" id="myPerTemp" type="number" min="0" max="2" step="0.05" placeholder="Assistant setting"></div>
+        <div><label class="pm-lbl">Max answer tokens (optional)</label><input class="pm-in" id="myPerMaxTok" type="number" min="32" max="8192" step="32" placeholder="Assistant setting"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button type="button" class="pm-btn" style="background:var(--accent,#008080);color:#fff;border-color:var(--accent,#008080)" onclick="saveMyPersona()">Save persona</button>
+        <button type="button" class="pm-btn" onclick="document.getElementById('myPersonaForm').style.display='none'">Cancel</button>
+      </div>
+    </div>
+    <div id="myPersonaStatus" style="font-size:11px;margin-top:10px;color:var(--text3)"></div>
+  </div>
+</div>
+
+<!-- Compare personas side by side -->
+<div class="modal-back hidden" id="chatCompareModal" style="z-index:10001;">
+  <div class="modal-card" style="max-width:1100px;width:94vw;padding:22px;text-align:left;max-height:90vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+      <div id="chatCompareTitle" style="font-size:16px;font-weight:800">Compare personas</div>
+      <button type="button" class="pm-btn" onclick="closeChatCompare()">Close</button>
+    </div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:10px">Ask one question and see how up to 3 personas answer it. All columns use the same knowledge-base search, so the differences come only from the persona. Nothing here is added to your chat.</div>
+    <div id="chatComparePick"></div>
+    <div style="display:flex;gap:8px;margin-top:6px">
+      <input class="pm-in" id="chatCompareIn" style="flex:1" placeholder="Type a question to compare…" onkeydown="if(event.key==='Enter')runChatCompare()">
+      <button type="button" id="chatCompareBtnRun" class="pm-btn" style="background:var(--accent,#008080);color:#fff;border-color:var(--accent,#008080);padding:6px 16px" onclick="runChatCompare()">Compare</button>
+    </div>
+    <div id="chatCompareNote" style="font-size:11px;color:var(--text3);margin-top:6px"></div>
+    <div id="chatCompareGrid" style="display:grid;gap:10px;margin-top:10px"></div>
+  </div>
+</div>
+
 <div class="modal-back hidden" id="fbModal">
   <div class="modal-card">
     <div id="fbForm">
@@ -1518,6 +1717,24 @@ window.makeMascotTransparent = makeMascotTransparent;
         <input type="file" id="profileRefDocInput" multiple accept="image/*,.pdf,.docx,.doc,.xlsx,.xls,.csv,.txt" style="display:none" onchange="handleRefDocUpload(this)">
         <button class="de-tbtn" onclick="document.getElementById('profileRefDocInput').click()">+ Add Files</button>
         <div id="refDocList" style="margin-top:8px;display:flex;flex-direction:column;gap:4px"></div>
+      </div>
+
+      <!-- My Writing Style -->
+      <div class="m-field" style="margin-top:16px">
+        <label class="m-label">My Writing Style</label>
+        <div style="font-size:10px;color:var(--text3);margin-bottom:8px">Add 2–5 emails, memos or letters you wrote. Logmark learns how you write, on this computer only. Turn on "✍ My style" in a chat and your drafts will use your greeting, sign-off and spelling. Supports: TXT, EML, DOCX, PDF</div>
+        <input type="file" id="styleSampleInput" multiple accept=".txt,.md,.eml,.docx,.pdf" style="display:none" onchange="handleStyleSamples(this)">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="de-tbtn" onclick="document.getElementById('styleSampleInput').click()">+ Add samples</button>
+          <button class="de-tbtn" onclick="toggleStylePaste()">Paste text</button>
+          <button class="de-tbtn" onclick="clearWritingStyle()">Clear style</button>
+        </div>
+        <div id="stylePasteBox" style="display:none;margin-top:8px">
+          <textarea id="stylePasteText" rows="6" placeholder="Paste one or more emails you wrote. Put a line with --- between emails." style="width:100%;font-size:11px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;resize:vertical"></textarea>
+          <button class="de-tbtn" style="margin-top:6px" onclick="analysePastedStyle()">Learn my style</button>
+        </div>
+        <div id="styleStatus" style="font-size:10px;color:var(--text3);margin-top:6px"></div>
+        <div id="styleCard" style="margin-top:6px"></div>
       </div>
 
       <!-- Toggles -->
@@ -1717,6 +1934,81 @@ function getRefDocByCategory(category) {
 }
 window.getRefDocByCategory = getRefDocByCategory;
 
+// ── My Writing Style ("write like me") ─────────────────────
+// Samples are read and analysed on this machine; only the derived style
+// profile and one short masked excerpt are kept (writing-style.js).
+function _setStyleStatus(msg, isError) {
+  const el = document.getElementById('styleStatus');
+  if (el) { el.textContent = msg; el.style.color = isError ? 'var(--red)' : 'var(--text3)'; }
+}
+function _learnStyle(samples, names) {
+  const profile = WritingStyle.analyse(samples);
+  WritingStyle.save(profile, names);
+  WritingStyle.renderCard(document.getElementById('styleCard'));
+  _setStyleStatus('Style learned from ' + profile.samples + ' sample' + (profile.samples === 1 ? '' : 's') + '. Turn on "✍ My style" in a chat to use it.');
+  updateStylePill();
+}
+async function handleStyleSamples(input) {
+  const files = Array.from(input.files || []).slice(0, 5);
+  input.value = '';
+  if (!files.length) return;
+  _setStyleStatus('Reading ' + files.length + ' sample' + (files.length === 1 ? '' : 's') + '...');
+  try {
+    const samples = [];
+    for (const f of files) samples.push({ name: f.name, text: await WritingStyle.extractText(f) });
+    _learnStyle(samples, files.map(f => f.name));
+  } catch (e) {
+    _setStyleStatus('Could not learn your style: ' + e.message, true);
+  }
+}
+window.handleStyleSamples = handleStyleSamples;
+function toggleStylePaste() {
+  const box = document.getElementById('stylePasteBox');
+  if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+window.toggleStylePaste = toggleStylePaste;
+function analysePastedStyle() {
+  const text = (document.getElementById('stylePasteText')?.value || '').trim();
+  const samples = text.split(/\n\s*-{3,}\s*\n/).map((t, i) => ({ name: 'Pasted ' + (i + 1), text: t }));
+  try {
+    _learnStyle(samples, samples.map(s => s.name));
+  } catch (e) {
+    _setStyleStatus('Could not learn your style: ' + e.message, true);
+  }
+}
+window.analysePastedStyle = analysePastedStyle;
+function clearWritingStyle() {
+  WritingStyle.clear();
+  WritingStyle.renderCard(document.getElementById('styleCard'));
+  _setStyleStatus('Style cleared.');
+  updateStylePill();
+}
+window.clearWritingStyle = clearWritingStyle;
+
+// "✍ My style" pill: on/off per chat.
+function updateStylePill() {
+  const b = document.getElementById('toggleStyle');
+  if (!b || !window.WritingStyle) return;
+  const on = WritingStyle.isOn(typeof currentSessionId !== 'undefined' ? currentSessionId : null);
+  b.style.background = on ? 'rgba(0,229,160,0.08)' : 'var(--bg)';
+  b.style.borderColor = on ? 'var(--accent)' : 'var(--border)';
+  b.style.color = on ? 'var(--accent)' : 'var(--text3)';
+}
+window.updateStylePill = updateStylePill;
+function toggleMyStyle() {
+  if (!WritingStyle.load()) {
+    addSysMsg('✍ Add a few of your own emails or memos in Profile → My Writing Style first, then turn this on.');
+    if (typeof openProfileModal === 'function') openProfileModal();
+    return;
+  }
+  const id = typeof currentSessionId !== 'undefined' ? currentSessionId : null;
+  const on = !WritingStyle.isOn(id);
+  WritingStyle.setOn(id, on);
+  updateStylePill();
+  addSysMsg(on ? '✍ Drafts in this chat (emails, letters, messages) will use your greeting, sign-off and spelling.' : '✍ Your writing style is off for this chat.');
+}
+window.toggleMyStyle = toggleMyStyle;
+
 function openProfileModal() {
   const name = localStorage.getItem('slmforge_profile_name') || '';
   const company = localStorage.getItem('slmforge_profile_company') || '';
@@ -1743,6 +2035,7 @@ function openProfileModal() {
   const stored = JSON.parse(localStorage.getItem('slmforge_user_ref_docs') || '[]');
   _refDocs = stored.length > 0 ? stored : _migrateOldProfileFiles();
   renderRefDocList();
+  if (window.WritingStyle) WritingStyle.renderCard(document.getElementById('styleCard'));
 
   // Toggles
   const injectCtx = localStorage.getItem('slmforge_inject_profile_context') === 'true';
@@ -2357,6 +2650,10 @@ class SupabaseAdapter {
         widgetWebhookUrl: meta.widgetWebhookUrl || '',
         params: meta.params || p.params || {},
         strictMode: meta.strictMode !== undefined ? meta.strictMode : (meta.strict_mode !== undefined ? meta.strict_mode : (p.strict_mode || p.strictMode || false)),
+        personas: Array.isArray(meta.personas) ? meta.personas : undefined,
+        defaultPersonaId: meta.defaultPersonaId || '',
+        allowPersonaSwitch: !!meta.allowPersonaSwitch,
+        disableUserPersonas: !!meta.disableUserPersonas,
         isPublic: meta.isPublic !== undefined ? meta.isPublic : (meta.is_public !== undefined ? meta.is_public : true),
         status: p.status || 'published',
         published_at: p.published_at || ''
@@ -2904,8 +3201,8 @@ function copyWidgetEmbedCode(profileId, event) {
 
   const embedCode = '<!-- Logmark Chatbot Widget -->\n' +
     '<script>\n' +
-    `  window.LOGMARK_WIDGET_ID = "${p.id}";\n` +
-    '  window.LOGMARK_URL = "https://www.logmark-ai.com";\n' +
+    `  window.SLM_FORGE_WIDGET_ID = "${p.id}";\n` +
+    '  window.SLM_FORGE_URL = "https://www.logmark-ai.com";\n' +
     '<' + '/script>\n' +
     '<script src="https://www.logmark-ai.com/widget.js" async>' + '<' + '/script>\n' +
     '<!-- End Logmark Chatbot Widget -->';
@@ -3411,10 +3708,10 @@ async function executeChatWithFailover(options) {
     try {
       console.log('[Logmark Cloud] Routing query to Vercel central completion proxy...');
       
-      let mappedModel = 'llama-3.1-8b-instant';
+      let mappedModel = 'llama3-8b-8192';
       const localModelKey = loadedModelKey || '';
       if (localModelKey.includes('7b') || localModelKey.includes('8b')) {
-        mappedModel = 'llama-3.1-8b-instant';
+        mappedModel = 'llama3-8b-8192';
       } else if (localModelKey.includes('70b')) {
         mappedModel = 'llama-3.1-70b-versatile';
       }
@@ -4005,10 +4302,32 @@ function searchSlms(val) {
 }
 window.searchSlms = searchSlms;
 
+// Simple mode has no assistant list, so the chat opens an assistant by itself:
+// the one used last, or else the first one in the user's workspace. Runs once
+// per page load; Advanced mode keeps the manual choice in the sidebar.
+let _autoOpenTried = false;
+function autoOpenAssistant(subscribedSlms) {
+  if (_autoOpenTried || activeSlm || !document.body.classList.contains('simple')) return;
+  const text = document.getElementById('modelWarningText');
+  if (!subscribedSlms.length) {
+    if (text) text.textContent = 'No assistant yet. Open the Assistant Library at the top to add one.';
+    return;
+  }
+  _autoOpenTried = true;
+  let last = null;
+  try { last = localStorage.getItem('slmforge_last_assistant'); } catch (e) {}
+  const p = subscribedSlms.find(x => x.id === last) || subscribedSlms[0];
+  if (text) text.textContent = 'Opening ' + p.name + '…';
+  pickSlm(p.id);
+}
+// Called when the user switches from Advanced back to Simple mode.
+window.refreshSimpleMode = function () { _autoOpenTried = false; renderSidebar(); };
+
 function renderSidebar(){
   const el=document.getElementById('slmList');
   const subs = new Set(getSubscriptions());
   const subscribedSlms = slms.filter(p => subs.has(p.id));
+  setTimeout(() => autoOpenAssistant(subscribedSlms), 0);
 
   if(!subscribedSlms.length){
     el.innerHTML=`<div class="sb-empty"><div class="sb-empty-icon">📭</div><p>No assistants in workspace. Visit the Marketplace to subscribe.</p></div>`;
@@ -4382,7 +4701,7 @@ async function overrideActiveModel(modelKey) {
   if (!modelKey) {
     overlay.style.display = 'flex';
     inputBox.style.display = 'none';
-    textEl.textContent = 'Please select an Active Brain from the dropdown above to start chatting.';
+    textEl.textContent = 'Pick an assistant on the left to start.';
     btnEl.style.display = 'none';
     setStatus('idle', 'No Model Selected');
     activeSlm = null;
@@ -4432,8 +4751,309 @@ async function overrideActiveModel(modelKey) {
 }
 window.overrideActiveModel = overrideActiveModel;
 
+// ── Personas in chat (shared logic in public/personas.js) ──
+// Two sources:
+//  - personas the builder shipped with the assistant (all of them when the
+//    assistant allows switching, otherwise only its default persona)
+//  - the user's own personas ("My personas"), saved on this device and usable
+//    with every assistant in the Workspace, built-in Library ones included,
+//    unless the builder turned user personas off for that assistant.
+// The choice is remembered per assistant; 'none' means "no persona".
+const chatPersonaKey = p => 'slmforge_chat_persona_' + String(p?.id || '');
+const myPersonasKey = () => 'slmforge_user_personas_' + String(user?.email || 'guest').toLowerCase().replace(/[^a-z0-9]/g, '_');
+function getMyPersonas() {
+  try { const a = JSON.parse(localStorage.getItem(myPersonasKey()) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function saveMyPersonas(list) {
+  try { localStorage.setItem(myPersonasKey(), JSON.stringify(list)); return true; }
+  catch (e) { addSysMsg('⚠ Could not save your personas: ' + e.message); return false; }
+}
+function mergeLocalPersonas(p) {
+  if (!p || Array.isArray(p.personas)) return;
+  try {
+    const raw = window.KBStore ? KBStore.getRaw('slmforge_published_profiles') : localStorage.getItem('slmforge_published_profiles');
+    const local = JSON.parse(raw || '[]').find(x => x.id === p.id);
+    if (local && Array.isArray(local.personas)) {
+      p.personas = local.personas;
+      p.defaultPersonaId = local.defaultPersonaId || '';
+      p.allowPersonaSwitch = !!local.allowPersonaSwitch;
+      p.disableUserPersonas = !!local.disableUserPersonas;
+    }
+  } catch (e) {}
+}
+function assistantPersonas(p) {
+  if (!p || !window.SLMPersonas) return [];
+  mergeLocalPersonas(p);
+  if (p.allowPersonaSwitch) return SLMPersonas.list(p);
+  const def = SLMPersonas.find(p, p.defaultPersonaId);
+  return def ? [def] : [];
+}
+const userPersonasAllowed = p => !!p && !p.disableUserPersonas;
+function availableChatPersonas(p) {
+  if (!p) return [];
+  return assistantPersonas(p).concat(userPersonasAllowed(p) ? getMyPersonas() : []);
+}
+function currentChatPersona() {
+  const p = activeSlm;
+  if (!p || !window.SLMPersonas) return null;
+  mergeLocalPersonas(p);
+  const def = SLMPersonas.find(p, p.defaultPersonaId);
+  const saved = localStorage.getItem(chatPersonaKey(p));
+  if (saved === 'none') return null;
+  if (saved) {
+    const hit = availableChatPersonas(p).find(x => x.id === saved);
+    if (hit) return hit;
+  }
+  return def;
+}
+function chatBasePrompt() {
+  const base = activeSlm?.systemPrompt || activeSlm?.role || 'You are a helpful AI assistant.';
+  return window.SLMPersonas ? SLMPersonas.compose(base, currentChatPersona()) : base;
+}
+function chatPersonaParams() {
+  const prm = activeSlm?.params || {};
+  if (!window.SLMPersonas) return { temp: prm.temp ?? 0.1, maxTok: prm.maxTok || 1024 };
+  return SLMPersonas.genParams(prm, currentChatPersona());
+}
+function renderChatPersonaPicker() {
+  const box = document.getElementById('chatPersonaBox');
+  const sel = document.getElementById('chatPersonaSel');
+  if (!box || !sel) return;
+  const p = activeSlm;
+  if (!p || !window.SLMPersonas) { box.style.display = 'none'; return; }
+  const ap = assistantPersonas(p);
+  const mine = userPersonasAllowed(p) ? getMyPersonas() : [];
+  if (!ap.length && !userPersonasAllowed(p)) { box.style.display = 'none'; return; }
+  const opt = x => `<option value="${esc(x.id)}">${esc((x.icon || '🎭') + ' ' + x.name)}${x.id === p.defaultPersonaId ? ' (default)' : ''}</option>`;
+  let html = '<option value="none">No persona</option>';
+  if (ap.length) html += `<optgroup label="This assistant">${ap.map(opt).join('')}</optgroup>`;
+  if (mine.length) html += `<optgroup label="My personas">${mine.map(opt).join('')}</optgroup>`;
+  if (userPersonasAllowed(p)) {
+    html += '<option value="__new">＋ New persona…</option>';
+    if (mine.length) html += '<option value="__manage">✎ Manage my personas…</option>';
+  }
+  sel.innerHTML = html;
+  const cur = currentChatPersona();
+  sel.value = cur && ap.concat(mine).some(x => x.id === cur.id) ? cur.id : 'none';
+  const cmp = document.getElementById('chatCompareBtn');
+  if (cmp) cmp.style.display = (ap.length + mine.length) ? '' : 'none';
+  box.style.display = 'flex';
+}
+function setChatPersona(id) {
+  if (!activeSlm) return;
+  if (id === '__new' || id === '__manage') {
+    renderChatPersonaPicker();
+    openMyPersonas(id === '__new');
+    return;
+  }
+  try { localStorage.setItem(chatPersonaKey(activeSlm), id || 'none'); } catch (e) {}
+  const per = availableChatPersonas(activeSlm).find(x => x.id === id);
+  addSysMsg(per ? `🎭 Now answering as "${per.name}".` : '🎭 Answering without a persona.');
+}
+window.setChatPersona = setChatPersona;
+window.renderChatPersonaPicker = renderChatPersonaPicker;
+
+// ── "My personas" manager ──
+let editingMyPersonaId = null;
+function myPersonaStatus(msg, isErr) {
+  const el = document.getElementById('myPersonaStatus');
+  if (el) { el.textContent = msg || ''; el.style.color = isErr ? 'var(--danger, #c0392b)' : 'var(--text3)'; }
+}
+function renderMyPersonaList() {
+  const el = document.getElementById('myPersonaList');
+  if (!el) return;
+  const mine = getMyPersonas();
+  el.innerHTML = mine.length ? mine.map(x => `
+    <div style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:16px">${esc(x.icon || '🎭')}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:700">${esc(x.name)}</div>
+        <div style="font-size:10px;color:var(--text3)">${esc([x.tone, x.audience].filter(Boolean).join(' · ') || 'No tone set')}</div>
+      </div>
+      <button type="button" class="pm-btn" onclick="editMyPersona('${esc(x.id)}')">Edit</button>
+      <button type="button" class="pm-btn" onclick="deleteMyPersona('${esc(x.id)}')">Delete</button>
+    </div>`).join('') : '<div style="font-size:11px;color:var(--text3);padding:6px 0">You have no personas yet. Create one, or add the starter set.</div>';
+}
+function openMyPersonas(startNew) {
+  const m = document.getElementById('myPersonaModal');
+  if (!m) return;
+  m.classList.remove('hidden');
+  myPersonaStatus('');
+  const tl = document.getElementById('myPerToneList');
+  if (tl && !tl.children.length && window.SLMPersonas) tl.innerHTML = SLMPersonas.TONES.map(t => `<option value="${esc(t)}">`).join('');
+  renderMyPersonaList();
+  if (startNew || !getMyPersonas().length) editMyPersona(null);
+  else document.getElementById('myPersonaForm').style.display = 'none';
+}
+function closeMyPersonas() {
+  document.getElementById('myPersonaModal')?.classList.add('hidden');
+  editingMyPersonaId = null;
+  renderChatPersonaPicker();
+}
+function editMyPersona(id) {
+  const x = id ? getMyPersonas().find(p => p.id === id) : null;
+  editingMyPersonaId = x ? x.id : null;
+  const set = (k, v) => { document.getElementById(k).value = v == null ? '' : v; };
+  set('myPerIcon', x ? x.icon : '🎭');
+  set('myPerName', x ? x.name : '');
+  set('myPerTone', x ? x.tone : '');
+  set('myPerAudience', x ? x.audience : '');
+  set('myPerInstr', x ? x.instructions : '');
+  set('myPerTemp', x ? x.temp : '');
+  set('myPerMaxTok', x ? x.maxTok : '');
+  document.getElementById('myPersonaFormTitle').textContent = x ? 'Edit persona' : 'New persona';
+  document.getElementById('myPersonaForm').style.display = 'block';
+  document.getElementById('myPerName').focus();
+}
+function saveMyPersona() {
+  const v = k => document.getElementById(k).value;
+  if (!v('myPerName').trim()) { myPersonaStatus('Give the persona a name.', true); return; }
+  const per = SLMPersonas.sanitize({
+    id: editingMyPersonaId || undefined, name: v('myPerName'), icon: v('myPerIcon'), tone: v('myPerTone'),
+    audience: v('myPerAudience'), instructions: v('myPerInstr'), temp: v('myPerTemp'), maxTok: v('myPerMaxTok'),
+  });
+  const mine = getMyPersonas();
+  const i = mine.findIndex(x => x.id === per.id);
+  if (i >= 0) mine[i] = per; else mine.push(per);
+  if (!saveMyPersonas(mine)) return;
+  const isNew = i < 0;
+  editingMyPersonaId = null;
+  document.getElementById('myPersonaForm').style.display = 'none';
+  renderMyPersonaList();
+  if (isNew && activeSlm && userPersonasAllowed(activeSlm)) {
+    try { localStorage.setItem(chatPersonaKey(activeSlm), per.id); } catch (e) {}
+    myPersonaStatus(`Saved. "${per.name}" is now selected for this assistant.`);
+  } else {
+    myPersonaStatus(`Saved "${per.name}".`);
+  }
+  renderChatPersonaPicker();
+}
+function deleteMyPersona(id) {
+  const mine = getMyPersonas();
+  const x = mine.find(p => p.id === id);
+  if (!x || !confirm(`Delete the persona "${x.name}"?`)) return;
+  saveMyPersonas(mine.filter(p => p.id !== id));
+  renderMyPersonaList();
+  renderChatPersonaPicker();
+  myPersonaStatus(`Deleted "${x.name}".`);
+}
+function addMyStarterPersonas() {
+  const mine = getMyPersonas();
+  const have = new Set(mine.map(x => x.name.toLowerCase()));
+  const add = SLMPersonas.STARTERS.filter(s => !have.has(s.name.toLowerCase())).map(s => SLMPersonas.sanitize(s));
+  if (!add.length) { myPersonaStatus('The starter personas are already in your list.'); return; }
+  if (!saveMyPersonas(mine.concat(add))) return;
+  renderMyPersonaList();
+  renderChatPersonaPicker();
+  myPersonaStatus(`Added ${add.length} starter persona${add.length === 1 ? '' : 's'}.`);
+}
+Object.assign(window, { openMyPersonas, closeMyPersonas, editMyPersona, saveMyPersona, deleteMyPersona, addMyStarterPersonas });
+
+// ── Compare personas in chat ──
+function openChatCompare() {
+  if (!activeSlm) { addSysMsg('Pick an assistant first.'); return; }
+  const m = document.getElementById('chatCompareModal');
+  const opts = [{ id: '', per: null }].concat(availableChatPersonas(activeSlm).map(per => ({ id: per.id, per })));
+  const cur = currentChatPersona();
+  const pre = new Set(['', ...(cur ? [cur.id] : [])]);
+  for (const o of opts) { if (pre.size >= 3) break; pre.add(o.id); }
+  document.getElementById('chatComparePick').innerHTML = opts.map(o => `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;margin:0 14px 6px 0;cursor:pointer">
+      <input type="checkbox" value="${esc(o.id)}" ${pre.has(o.id) ? 'checked' : ''} onchange="limitChatCompare(this)"> ${esc(o.per ? (o.per.icon || '🎭') + ' ' + o.per.name : '🤖 No persona')}</label>`).join('');
+  const q = document.getElementById('chatCompareIn');
+  if (!q.value) q.value = document.getElementById('chatInput')?.value?.trim() || '';
+  document.getElementById('chatCompareTitle').textContent = 'Compare personas · ' + (activeSlm.name || 'Assistant');
+  m.classList.remove('hidden');
+  q.focus();
+}
+function closeChatCompare() { document.getElementById('chatCompareModal')?.classList.add('hidden'); }
+function limitChatCompare(cb) {
+  if (document.querySelectorAll('#chatComparePick input:checked').length > 3) { cb.checked = false; }
+}
+let chatCompareRunning = false;
+async function runChatCompare() {
+  if (chatCompareRunning) return;
+  const grid = document.getElementById('chatCompareGrid');
+  const note = document.getElementById('chatCompareNote');
+  const q = document.getElementById('chatCompareIn').value.trim();
+  if (!q) { note.textContent = 'Type a question first.'; return; }
+  if (!engine) { note.textContent = 'The model is not loaded yet. Pick an assistant in the sidebar and wait for it to load.'; return; }
+  if (isGen) { note.textContent = 'Wait for the current chat answer to finish.'; return; }
+  const ids = [...document.querySelectorAll('#chatComparePick input:checked')].map(i => i.value);
+  if (ids.length < 2) { note.textContent = 'Pick at least 2 personas (up to 3).'; return; }
+
+  const p = activeSlm;
+  const all = availableChatPersonas(p);
+  const cols = ids.map(id => ({ per: all.find(x => x.id === id) || null }));
+  const btn = document.getElementById('chatCompareBtnRun');
+  chatCompareRunning = true; isGen = true; btn.disabled = true; btn.textContent = 'Comparing…';
+  note.textContent = 'The model answers one persona at a time, so columns fill in one after another.';
+  grid.style.gridTemplateColumns = `repeat(${cols.length}, minmax(0,1fr))`;
+  grid.innerHTML = cols.map((c, i) => `<div style="border:1px solid var(--border);border-radius:10px;background:var(--surface2);padding:10px;display:flex;flex-direction:column;min-height:180px">
+      <div style="font-size:12px;font-weight:700;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:6px">${esc(c.per ? (c.per.icon || '🎭') + ' ' + c.per.name : '🤖 No persona')}</div>
+      <div id="ccOut${i}" style="font-size:12px;line-height:1.55;flex:1;overflow-y:auto;max-height:46vh;white-space:pre-wrap;color:var(--text)"><span style="color:var(--text3);font-style:italic">Waiting…</span></div>
+      <div id="ccMeta${i}" style="font-size:10px;color:var(--text3);margin-top:6px"></div>
+    </div>`).join('');
+
+  try {
+    const base = p?.systemPrompt || p?.role || 'You are a helpful AI assistant.';
+    const kbChunks = p?.kbChunks || [];
+    const hasKb = kbChunks.length > 0;
+    const isStrict = !!p?.strictMode;
+    const modelKey = p?.modelKey || 'llama3b';
+    const RAG = isStrict
+      ? 'STRICT INSTRUCTIONS: Answer ONLY from the KNOWLEDGE BASE. If not found, say so.'
+      : 'INSTRUCTIONS: Answer using the KNOWLEDGE BASE as primary source.';
+    // One knowledge-base search shared by every column.
+    let topDocs = null;
+    if (hasKb) {
+      const r = await hybridSearch(q, kbChunks, p?.params?.topK || 4);
+      if (r?.found && r.topDocs?.length) topDocs = r.topDocs;
+    }
+    for (let i = 0; i < cols.length; i++) {
+      const outEl = document.getElementById('ccOut' + i);
+      const metaEl = document.getElementById('ccMeta' + i);
+      if (hasKb && isStrict && !topDocs) { outEl.textContent = LogmarkEngine.NOT_FOUND_KB; continue; }
+      const sys0 = SLMPersonas.compose(base, cols[i].per);
+      const sys = topDocs ? buildSafePrompt(sys0, topDocs, RAG, modelKey) : sys0;
+      const gp = SLMPersonas.genParams(p?.params || {}, cols[i].per);
+      const temp = (topDocs && isStrict) ? Math.min(0.1, gp.temp) : gp.temp;
+      const { maxTok, finalPrompt, finalQuery } = safeParams(modelKey, sys, q, gp.maxTok, 0);
+      const messages = [{ role: 'system', content: finalPrompt }, { role: 'user', content: finalQuery }];
+      outEl.innerHTML = '<span style="color:var(--text3);font-style:italic">Generating…</span>';
+      const t0 = Date.now();
+      let out = '';
+      try {
+        if (engine === LlamaCppEngine) {
+          const res = await engine.chat.completions.create({ messages, temperature: temp, max_tokens: maxTok, repetition_penalty: 1.15, stream: false });
+          out = res.choices[0]?.message?.content || '';
+          outEl.textContent = out;
+        } else {
+          const stream = await engine.chat.completions.create({ messages, temperature: temp, max_tokens: maxTok, repetition_penalty: 1.15, stream: true });
+          for await (const chunk of stream) {
+            out += chunk.choices[0]?.delta?.content || '';
+            outEl.textContent = out;
+          }
+        }
+        if (!out.trim()) outEl.textContent = '(empty answer)';
+        const words = out.split(/\s+/).filter(Boolean).length;
+        metaEl.textContent = `${((Date.now() - t0) / 1000).toFixed(1)}s · ${words} words · temp ${temp}`;
+      } catch (e) {
+        outEl.innerHTML = `<span style="color:var(--danger, #c0392b)">Error: ${esc(e.message)}</span>`;
+      }
+    }
+    note.textContent = topDocs ? 'All columns used the same knowledge-base passages.' : '';
+  } catch (e) {
+    note.textContent = 'Compare failed: ' + e.message;
+  } finally {
+    chatCompareRunning = false; isGen = false; btn.disabled = false; btn.textContent = 'Compare';
+  }
+}
+Object.assign(window, { openChatCompare, closeChatCompare, limitChatCompare, runChatCompare });
+
 async function pickSlm(id){
   const p=slms.find(x=>x.id===id);if(!p)return;
+  try { localStorage.setItem('slmforge_last_assistant', id); } catch (e) {} // reopened automatically in Simple mode
   const globStrict = localStorage.getItem('global_strict_mode') === 'true';
   const globInternet = localStorage.getItem('global_internet_mode') !== 'false';
   if (p.strictMode === undefined) p.strictMode = globStrict;
@@ -4467,6 +5087,7 @@ async function pickSlm(id){
     overrideSelect.value = p.modelKey || 'llama3b';
   }
   updateStrictPanel(); // sync strict mode toggle in sidebar
+  renderChatPersonaPicker();
   resetLiveMetrics(); // reset live metrics bar on SLM switch
 
   // Clear chat UI messages, keeping welcomeState intact
@@ -4491,6 +5112,7 @@ async function pickSlm(id){
   document.getElementById('chatIcon').innerHTML=getIconSvg(p);
   document.getElementById('chatName').textContent=p.name;
   document.getElementById('chatDesc').textContent=p.desc||'';
+  if (window.renderStarters) renderStarters(p);
   const welcomeState = document.getElementById('welcomeState');
   if (welcomeState && chatHistory.length > 0) {
     welcomeState.style.display = 'none';
@@ -4504,6 +5126,14 @@ async function pickSlm(id){
   if (updateBar) updateBar.style.display = 'none';
   _pendingUpdate = null;
   ensureSlmChunksEmbedded(p).catch(err => console.error('[Forge] Background embedding error:', err));
+  // Agents that run in code (hr-agents.js) need no model: the chat is ready at once.
+  if (p.pipeline && window.HRAgents) {
+    document.getElementById('loadStrip').style.display = 'none';
+    document.getElementById('loadStrip').classList.remove('show');
+    setStatus('ready', 'Ready');
+    document.getElementById('sendBtn').disabled = false;
+    return;
+  }
   const targetModelKey = p.modelKey || 'llama3b';
   const isCloudModel = targetModelKey.startsWith('gpt-') || 
                        targetModelKey.startsWith('claude-') || 
@@ -4736,7 +5366,7 @@ function setStatus(state,text){
   dot.className='status-dot '+(state==='ready'?'ready':state==='loading'?'loading':'');
   txt.textContent=text;
   badge.className='chat-badge '+state;
-  badge.textContent=state==='ready'?'● Ready':state==='loading'?'Loading…':'Not loaded';
+  badge.textContent=state==='ready'?'● Ready':state==='loading'?'Getting ready…':'Not started';
 
   const overlay = document.getElementById('modelWarningOverlay');
   const inputBox = document.querySelector('.input-box');
@@ -4878,7 +5508,7 @@ window.handleKey=handleKey;
 async function sendMsg(){
   if(!engine||isGen) return;
   const inp=document.getElementById('chatInput');
-  const txt=inp.value.trim();if(!txt)return;
+  const txt=inp.value.trim();if(!txt && !attachedFiles.length)return;
   inp.value='';inp.style.height='auto';
   addUser(txt);isGen=true;
   document.getElementById('sendBtn').style.display='none';
@@ -4949,13 +5579,13 @@ async function sendMsg(){
 
     const kbChunks=activeSlm?.kbChunks||[];
     const hasKb=kbChunks.length>0;
-    const base=activeSlm?.systemPrompt||activeSlm?.role||'You are a helpful AI assistant.';
+    const base=chatBasePrompt();
     let prompt=base;
     let srcInfo=null;
 
     const modelKey = activeSlm?.modelKey || document.getElementById('chatModelOverride').value || 'llama3b';
-    const requestedMaxTok = activeSlm?.params?.maxTok || 1024;
-    const temp = activeSlm?.params?.temp ?? 0.1;
+    const requestedMaxTok = chatPersonaParams().maxTok;
+    const temp = chatPersonaParams().temp;
     const isStrict = !!(activeSlm?.strictMode);
     const RAG_INSTRUCTIONS = isStrict
       ? 'STRICT INSTRUCTIONS: You MUST answer ONLY using the KNOWLEDGE BASE above. If the question is not answered by the Knowledge Base, respond with: "I can only answer questions related to ' + (activeSlm?.name||'this topic') + '. This question falls outside my knowledge base." Do NOT use any general knowledge. Do NOT guess or infer beyond the provided context.'
@@ -5589,7 +6219,9 @@ function addErr(t){return addMsg('err','SYSTEM',t);}
 function addSysMsg(t){
   const el=document.createElement('div');
   el.style.cssText='text-align:center;padding:6px 12px;font-size:11px;color:var(--text3);font-family:"DM Mono",monospace;';
-  el.textContent=t;
+  // Callers pass small HTML (<strong>, escaped names); show it as plain text.
+  // DOMParser documents never run scripts or handlers, so this stays safe.
+  el.textContent=new DOMParser().parseFromString(String(t),'text/html').body.textContent;
   document.getElementById('chatBody').appendChild(el);
   el.scrollIntoView({behavior:'smooth'});
   return el;
@@ -6230,14 +6862,14 @@ function updateStrictPanel() {
       tog.classList.add('on');
       thumb.style.left = '18px'; thumb.style.background = 'var(--accent)';
       tog.style.background = 'var(--accent-glow)'; tog.style.borderColor = 'var(--accent)';
-      label.textContent = 'Strict Search'; label.style.color = 'var(--accent)';
-      desc.textContent = 'Answers strictly limited to document library';
+      label.textContent = 'Only from my documents'; label.style.color = 'var(--accent)';
+      desc.textContent = 'Says so when the answer is not in them';
     } else {
       tog.classList.remove('on');
       thumb.style.left = '2px'; thumb.style.background = 'var(--text3)';
       tog.style.background = 'var(--surface2)'; tog.style.borderColor = 'var(--border)';
-      label.textContent = 'Standard Search'; label.style.color = 'var(--text2)';
-      desc.textContent = 'Uses document library + AI reasoning';
+      label.textContent = 'Documents + general knowledge'; label.style.color = 'var(--text2)';
+      desc.textContent = 'Turn on to answer only from your documents';
     }
     // Show KB status in panel if active assistant
     if (activeSlm) {
@@ -6754,6 +7386,155 @@ window.updateTogglePills = updateTogglePills;
 // ═══════════════════════════════════════════════════════════════
 let attachedFiles = [];
 
+// ── Per-chat document corpus (logmark-core engine on :8080) ──────────────
+// Each chat gets its own corpus, so a question only ever searches the files
+// attached to that chat. The list of indexed files is saved on the session so
+// follow-up questions keep using them after the attachment chips are cleared.
+const DOC_ENGINE_URL = 'http://localhost:8080';
+const DOC_NOT_FOUND_REPLY = "I couldn't find this in the attached documents.";
+function chatCorpusName(sessionId) {
+  return ('chat_' + String(sessionId || 'default')).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+}
+function currentChatSession() {
+  return (typeof chatSessions !== 'undefined') ? chatSessions.find(s => s.id === currentSessionId) : null;
+}
+function currentChatDocs() {
+  const s = currentChatSession();
+  return (s && Array.isArray(s.docs)) ? s.docs : [];
+}
+function rememberChatDoc(name) {
+  const s = currentChatSession();
+  if (!s) return;
+  s.docs = Array.isArray(s.docs) ? s.docs : [];
+  if (!s.docs.includes(name)) s.docs.push(name);
+  saveSessionToDisk(s);
+}
+function clearChatCorpus(sessionId) {
+  fetch(DOC_ENGINE_URL + '/api/ephemeral/clear?corpus=' + encodeURIComponent(chatCorpusName(sessionId)), { method: 'DELETE' })
+    .catch(e => console.warn('[Docs] Could not clear chat corpus:', e.message));
+}
+
+// The engine's corpus is the record of which documents a chat searches; the
+// session's `docs` list is refreshed from it (that list could drift, and a
+// drifted list hid old files that were still being searched).
+async function syncChatDocs() {
+  const s = currentChatSession();
+  if (!s) { renderChatDocsBar([]); return []; }
+  let names = [];
+  try {
+    const res = await fetch(DOC_ENGINE_URL + '/api/corpora');
+    const data = await res.json();
+    const m = (data.corpora || []).find(c => c.corpus === chatCorpusName(s.id));
+    names = m ? m.documents.map(d => d.name) : [];
+  } catch (e) {
+    names = Array.isArray(s.docs) ? s.docs : []; // engine not running: show what we know
+  }
+  if (s.id !== currentSessionId) return names; // the user switched chats meanwhile
+  const before = JSON.stringify(s.docs || []);
+  s.docs = names;
+  if (JSON.stringify(names) !== before) saveSessionToDisk(s);
+  renderChatDocsBar(names);
+  return names;
+}
+window.syncChatDocs = syncChatDocs;
+
+async function removeChatDoc(name) {
+  const s = currentChatSession();
+  if (!s) return;
+  try {
+    await fetch(DOC_ENGINE_URL + '/api/ephemeral/document?corpus=' + encodeURIComponent(chatCorpusName(s.id)) + '&doc=' + encodeURIComponent(name), { method: 'DELETE' });
+  } catch (e) {
+    console.warn('[Docs] Could not remove ' + name + ':', e.message);
+  }
+  if (chatSpreadsheets[s.id] && chatSpreadsheets[s.id].name === name) delete chatSpreadsheets[s.id];
+  await syncChatDocs();
+}
+window.removeChatDoc = removeChatDoc;
+
+async function removeAllChatDocs() {
+  const s = currentChatSession();
+  if (!s) return;
+  clearChatCorpus(s.id);
+  delete chatSpreadsheets[s.id];
+  s.docs = [];
+  saveSessionToDisk(s);
+  renderChatDocsBar([]);
+}
+window.removeAllChatDocs = removeAllChatDocs;
+
+// "Documents in this chat": what every question in this chat searches.
+function renderChatDocsBar(names) {
+  const bar = document.getElementById('chatDocsBar');
+  if (!bar) return;
+  if (!names.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  bar.style.display = 'flex';
+  bar.innerHTML = '<span style="font-weight:600;color:var(--text3)">Documents in this chat:</span>' +
+    names.map((n, i) => `<span class="chat-doc"><span title="${esc(n)}">${esc(n)}</span><button type="button" data-i="${i}" title="Remove from this chat" aria-label="Remove ${esc(n)} from this chat">✕</button></span>`).join('') +
+    (names.length > 1 ? '<button type="button" class="chat-doc-clear">Remove all</button>' : '');
+  bar.querySelectorAll('.chat-doc button').forEach(b => b.addEventListener('click', () => removeChatDoc(names[+b.dataset.i])));
+  const all = bar.querySelector('.chat-doc-clear');
+  if (all) all.addEventListener('click', removeAllChatDocs);
+}
+// The context size the model server was actually started with (it can be
+// lower than MODEL_CTX, e.g. capped at 4096 on CPU), falling back to MODEL_CTX.
+const _realCtxCache = {};
+// Answers to document questions, keyed by a hash of the exact prompt. The
+// prompt holds the retrieved passages, so an edited or re-uploaded document
+// changes the key and never serves a stale answer.
+const AnswerCache = (() => {
+  const STORE = 'logmark_answer_cache_v1';
+  const MAX = 200;
+  let map;
+  function load() {
+    if (map) return map;
+    try { map = new Map(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch (e) { map = new Map(); }
+    return map;
+  }
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify([...map])); } catch (e) { /* storage full: keep in memory */ }
+  }
+  async function key(modelKey, temp, maxTok, messages) {
+    try {
+      const data = new TextEncoder().encode(JSON.stringify([modelKey, temp, maxTok, messages]));
+      const buf = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return null; }
+  }
+  function get(k) {
+    const m = load();
+    if (!m.has(k)) return null;
+    const v = m.get(k);
+    m.delete(k); m.set(k, v); // most recently used last
+    return v;
+  }
+  function put(k, v) {
+    const m = load();
+    m.delete(k); m.set(k, v);
+    while (m.size > MAX) m.delete(m.keys().next().value);
+    save();
+  }
+  function clear() { map = new Map(); try { localStorage.removeItem(STORE); } catch (e) {} }
+  return { key, get, put, clear };
+})();
+window.AnswerCache = AnswerCache;
+
+async function getRealCtx(modelKey) {
+  const fallback = MODEL_CTX[modelKey] || DEFAULT_CTX;
+  if (_realCtxCache[modelKey]) return _realCtxCache[modelKey];
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 800);
+    const r = await fetch(getModelServerUrl() + '/props', { signal: ctl.signal });
+    clearTimeout(t);
+    if (r.ok) {
+      const p = await r.json();
+      const n = p?.default_generation_settings?.n_ctx || p?.n_ctx;
+      if (n && n > 0) { _realCtxCache[modelKey] = Math.min(n, fallback); return _realCtxCache[modelKey]; }
+    }
+  } catch (e) {}
+  return fallback;
+}
+
 async function attachFiles(fileList) {
   const MAX = 5;
   if (attachedFiles.length + fileList.length > MAX) {
@@ -6779,69 +7560,120 @@ async function processAttachment(file) {
         addSysMsg(`📁 Custom PDF Letterhead template loaded: <strong>${esc(file.name)}</strong>. PDF downloads will now use this letterhead.`);
       }
       attachedFiles.push({ name:file.name, type:'image', ext, base64, dataUrl, mimeType:file.type||('image/'+(ext==='jpg'?'jpeg':ext)), isImage:true, isLetterhead:isLh });
-    } else if (ext === 'pdf') {
-      const text = await extractPdfText(file);
-      attachedFiles.push({ name:file.name, type:'pdf', ext, content:text, isImage:false });
-    } else if (ext === 'docx') {
-      const buf = await file.arrayBuffer();
-      let text = '';
-      try {
-        if (typeof mammoth !== 'undefined') { const r = await mammoth.extractRawText({arrayBuffer:buf}); text = r.value; }
-        else text = '[DOCX content — mammoth library unavailable]';
-      } catch(e) { text = '[DOCX extraction failed: '+e.message+']'; }
-      attachedFiles.push({ name:file.name, type:'docx', ext, content:text, isImage:false });
-    } else if (ext === 'pptx') {
-      window.activePptxTemplatePath = file.path;
-      addSysMsg(`📁 Custom PowerPoint template loaded: <strong>${esc(file.name)}</strong>. PPTX downloads will now use this template.`);
-      attachedFiles.push({ name:file.name, type:'pptx', ext, isImage:false, path:file.path });
-    } else if (ext === 'xlsx' || ext === 'xls') {
-      const buf = await file.arrayBuffer();
-      const isTemplate = file.name.toLowerCase().includes('template');
-      if (isTemplate) {
-        window.activeExcelTemplateBuffer = buf;
-        addSysMsg(`📁 Custom Excel template loaded: <strong>${esc(file.name)}</strong>. Excel downloads will now inject data into this template.`);
-      }
-      const wb = XLSX.read(buf, {type:'array'});
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const fullJson = XLSX.utils.sheet_to_json(ws, {defval:''});
-      const headers = fullJson.length ? Object.keys(fullJson[0]) : [];
-      // Build a rich structured preview: headers + first 50 rows as a markdown table
-      let mdTable = '| ' + headers.join(' | ') + ' |\n';
-      mdTable += '| ' + headers.map(() => '---').join(' | ') + ' |\n';
-      const previewRows = fullJson.slice(0, 50);
-      for (const row of previewRows) {
-        mdTable += '| ' + headers.map(h => String(row[h] ?? '').replace(/\|/g, '\\|')).join(' | ') + ' |\n';
-      }
-      if (fullJson.length > 50) mdTable += `\n... and ${fullJson.length - 50} more rows.`;
-      const content = `Spreadsheet: ${file.name}\nSheet: ${wb.SheetNames[0]}\nColumns (${headers.length}): ${headers.join(', ')}\nTotal Rows: ${fullJson.length}\n\nData Preview (first ${Math.min(50, fullJson.length)} rows):\n${mdTable}`;
-      const fileRef = { name:file.name, type:'xlsx', ext, content, sheetName:wb.SheetNames[0], isImage:false, isExcelTemplate:isTemplate, fullDataset: fullJson, headers: headers };
-      attachedFiles.push(fileRef);
-      window._lastUploadedSpreadsheet = fileRef;
-    } else if (ext === 'csv') {
-      const text = await file.text();
-      const lines = text.split('\n').filter(l => l.trim());
-      let fullJson = [];
-      let headers = [];
-      if (lines.length > 0) {
-        const delim = lines[0].includes('\t') ? '\t' : ',';
-        headers = lines[0].split(delim).map(h => h.trim().replace(/^"|"$/g, ''));
-        for (let i = 1; i < lines.length; i++) {
-          const vals = lines[i].split(delim).map(v => v.trim().replace(/^"|"$/g, ''));
-          const row = {};
-          headers.forEach((h, j) => {
-            row[h] = vals[j] || '';
-          });
-          fullJson.push(row);
+    } else {
+      let isExcelTemplate = false;
+      if (ext === 'pptx') {
+        window.activePptxTemplatePath = file.path;
+        addSysMsg(`📁 Custom PowerPoint template loaded: <strong>${esc(file.name)}</strong>. PPTX downloads will now use this template.`);
+      } else if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+        isExcelTemplate = file.name.toLowerCase().includes('template');
+        if (isExcelTemplate) {
+          const buf = await file.arrayBuffer();
+          window.activeExcelTemplateBuffer = buf;
+          addSysMsg(`📁 Custom Excel template loaded: <strong>${esc(file.name)}</strong>. Excel downloads will now inject data into this template.`);
         }
       }
-      const fileRef = { name:file.name, type:'csv', ext, content:text.split('\n').slice(0,300).join('\n'), isImage:false, fullDataset: fullJson, headers: headers };
+      
+      if (!currentSessionId) await createNewSession();
+      addSysMsg(`⏳ Indexing <strong>${esc(file.name)}</strong> for this chat...`);
+      // Image-only PDF pages are read with OCR inside the engine.
+      const data = await uploadToChatCorpus(file);
+
+      rememberChatDoc(file.name);
+      syncChatDocs();
+      const fileRef = { name:file.name, type:ext, ext, isImage:false, ephemeral: true, isExcelTemplate };
+      if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+        // Passage search only returns the best-matching rows, so keep the whole
+        // table too: counts, totals, filters and the analyze() runner use it.
+        try {
+          Object.assign(fileRef, await parseSpreadsheet(file), { type: ext === 'csv' ? 'csv' : 'xlsx' });
+          chatSpreadsheets[currentSessionId] = fileRef;
+          window._lastUploadedSpreadsheet = fileRef;
+        } catch (e) { console.warn('[Docs] Could not parse spreadsheet ' + file.name + ':', e.message); }
+      }
       attachedFiles.push(fileRef);
-      window._lastUploadedSpreadsheet = fileRef;
-    } else {
-      const text = await file.text();
-      attachedFiles.push({ name:file.name, type:'text', ext, content:text.slice(0,20000), isImage:false });
+      const doc = (data.results || [])[0]?.document;
+      addSysMsg(`📁 <strong>${esc(file.name)}</strong> indexed for this chat${doc ? ' (' + doc.chunk_count + ' passages)' : ''}. Answers will come only from this chat's documents.`);
     }
   } catch(e) { addErr('Failed to attach '+file.name+': '+e.message); }
+}
+
+// Spreadsheets parsed in this window, by chat session, so follow-up questions
+// in the same chat can still use the full table.
+const chatSpreadsheets = {};
+function currentChatSpreadsheet() {
+  const f = chatSpreadsheets[currentSessionId];
+  return (f && currentChatDocs().includes(f.name)) ? f : null;
+}
+
+// Every non-empty sheet as an array of row objects keyed by trimmed header.
+// Dates become YYYY-MM-DD; with several sheets a "Sheet" column is added.
+async function parseSpreadsheet(file) {
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellNF: true });
+  // Date cells are decoded from the Excel serial: SheetJS's cellDates builds
+  // local Date objects that can land a few seconds before midnight (a day early).
+  const pad = n => String(n).padStart(2, '0');
+  for (const ws of Object.values(wb.Sheets)) {
+    for (const [addr, c] of Object.entries(ws)) {
+      if (addr[0] === '!' || c.t !== 'n' || !c.z || !XLSX.SSF.is_date(c.z)) continue;
+      const d = XLSX.SSF.parse_date_code(c.v);
+      if (!d) continue;
+      const time = (d.H || d.M) ? ` ${pad(d.H)}:${pad(d.M)}` : '';
+      Object.assign(ws[addr], { t: 's', v: `${d.y}-${pad(d.m)}-${pad(d.d)}${time}` });
+    }
+  }
+  const clean = v => typeof v === 'string' ? v.replace(/\u00a0/g, ' ').trim() : v;
+  const sheets = wb.SheetNames.map(name => ({
+    name,
+    rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '', raw: true })
+      .map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [String(k).trim(), clean(v)])))
+      .filter(r => Object.values(r).some(v => v !== '')),
+  })).filter(s => s.rows.length);
+  const multi = sheets.length > 1;
+  const fullDataset = sheets.flatMap(s => multi ? s.rows.map(r => ({ Sheet: s.name.trim(), ...r })) : s.rows);
+  const headers = [...new Set(fullDataset.flatMap(r => Object.keys(r)))].filter(h => !/^__EMPTY/.test(h));
+  return { fullDataset, headers, sheetName: sheets.map(s => s.name.trim()).join(', ') };
+}
+
+// One line per column: value counts for categories, min/max/average for
+// numbers. Lets the model answer "how many X are Y" from the whole table.
+function profileSpreadsheet(f) {
+  const rows = f.fullDataset;
+  return f.headers.map(h => {
+    const vals = rows.map(r => r[h]).filter(v => v !== '' && v !== null && v !== undefined);
+    if (!vals.length) return `- ${h}: (empty)`;
+    const nums = vals.map(v => typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, ''))).filter(n => !isNaN(n));
+    const counts = {};
+    for (const v of vals) counts[v] = (counts[v] || 0) + 1;
+    const distinct = Object.keys(counts).length;
+    if (nums.length >= vals.length * 0.8 && distinct > 12) {
+      const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+      return `- ${h}: numbers, min ${Math.min(...nums)}, max ${Math.max(...nums)}, average ${+avg.toFixed(2)} (${nums.length} values)`;
+    }
+    if (distinct <= 12) {
+      const list = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([v, c]) => `${v} (${c})`).join(', ');
+      return `- ${h}: ${list}` + (vals.length < rows.length ? `; blank (${rows.length - vals.length})` : '');
+    }
+    return `- ${h}: ${distinct} different values, e.g. ${Object.keys(counts).slice(0, 3).join('; ')}`;
+  }).join('\n');
+}
+
+// Index one file into this chat's corpus; returns the engine's response.
+async function uploadToChatCorpus(file) {
+  const formData = new FormData();
+  formData.append('corpus', chatCorpusName(currentSessionId));
+  formData.append('file', file);
+  let res;
+  try {
+    res = await fetch(DOC_ENGINE_URL + '/api/ephemeral/upload', { method: 'POST', body: formData });
+  } catch (netErr) {
+    throw new Error('the document engine is not running on port 8080');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Upload failed');
+  const failed = (data.results || []).find(r => r.status === 'error');
+  if (failed) throw new Error(failed.error || 'Indexing failed');
+  return data;
 }
 
 function readFileAsDataURL(file) {
@@ -6920,6 +7752,9 @@ function removeAttachment(idx) {
   }
   attachedFiles.splice(idx,1);
   renderAttachChips();
+  // Attachments are indexed as soon as they are added, so removing the chip
+  // must also take the file out of this chat's documents.
+  if (f && f.ephemeral) removeChatDoc(f.name);
 }
 window.removeAttachment = removeAttachment;
 
@@ -6927,6 +7762,12 @@ function formatResponseText(text) {
   if (!text) return { html: '', chartConfigs: [] };
   
   let html = text;
+  if (window.developerMode) {
+    html = html.replace(/<think>/g, '<div class="cot-box" style="background:#f3f4f6; border-left:4px solid #8b5cf6; padding:10px; margin:10px 0; font-size:11px; color:#4b5563; font-family:monospace;"><strong>🧠 Chain of Thought:</strong><br>');
+    html = html.replace(/<\/think>/g, '</div>');
+  } else {
+    html = html.replace(/<think>[\s\S]*?(<\/think>|$)/g, '');
+  }
   const chartConfigs = [];
 
   // Extract all code blocks to build combined webpage
@@ -7492,7 +8333,7 @@ async function draftMsgOutlook(btn) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        subject: 'SLM Forge Response Draft',
+        subject: 'Logmark Response Draft',
         bodyText: text,
         toEmail: ''
       })
@@ -7647,7 +8488,7 @@ async function exportMsgWord(btn) {
       return new Paragraph({spacing:{before:60,after:60}, children:parts.length?parts:[new TextRun({text:t,size:22,font:'Calibri'})]});
     });
     const doc = new Document({sections:[{properties:{}, children:[
-      new Paragraph({spacing:{before:0,after:60}, children:[new TextRun({text:'SLM FORGE ENTERPRISE',bold:true,size:32,font:'Calibri',color:'072146'})]}),
+      new Paragraph({spacing:{before:0,after:60}, children:[new TextRun({text:'LOGMARK ENTERPRISE',bold:true,size:32,font:'Calibri',color:'072146'})]}),
       new Paragraph({spacing:{before:0,after:280}, children:[new TextRun({text:'AUTOMATED INTELLIGENCE REPORT · Generated: '+new Date().toLocaleString(),size:16,color:'94A3B8',italics:true,font:'Calibri'})]}),
       new Paragraph({
         border: {
@@ -7723,7 +8564,7 @@ function exportMsgPdf(btn) {
 
       // Left side: Brand Title
       doc.setFontSize(16); doc.setFont('helvetica','bold'); doc.setTextColor(7, 33, 70);
-      doc.text('SLM FORGE ENTERPRISE', M, y);
+      doc.text('LOGMARK ENTERPRISE', M, y);
       
       // Right side: Document Type / Sub-metadata
       doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(113, 128, 150);
@@ -7827,8 +8668,41 @@ async function scrapeUrlText(url) {
 //  PATCHED sendMsg — injects attachment context + export bar
 // ═══════════════════════════════════════════════════════════════
 const _origSendMsg = sendMsg;
+// One turn with an agent that runs in code: the user's request plus the chat's
+// spreadsheet go to hr-agents.js; the result (summary + downloads) is shown here.
+async function runAgentTurn() {
+  const inp = document.getElementById('chatInput');
+  const userText = inp.value.trim();
+  if (!userText && !attachedFiles.length) return;
+  inp.value = '';
+  inp.style.height = 'auto';
+  const files = [...attachedFiles];
+  clearAttachments();
+  const welcome = document.getElementById('welcomeState');
+  if (welcome) welcome.style.display = 'none';
+  addUser(esc(userText || 'Run with the attached file') + (files.length ? '<br><span style="font-size:11px;opacity:.85">📎 ' + files.map(f => esc(f.name)).join(', ') + '</span>' : ''));
+  isGen = true;
+  const msgEl = addBot('<em>Working on it…</em>');
+  const body = msgEl.querySelector('.body') || msgEl;
+  try {
+    const sheet = files.find(f => (f.type === 'xlsx' || f.type === 'csv') && f.fullDataset) || currentChatSpreadsheet();
+    const result = await HRAgents.run(activeSlm.pipeline, { text: userText, sheet, files });
+    HRAgents.render(body, result);
+    chatHistory.push({ role: 'user', content: userText || ('[Attached: ' + files.map(f => f.name).join(', ') + ']') });
+    chatHistory.push({ role: 'assistant', content: result.historyText || result.title });
+    saveChatHistoryToFile();
+  } catch (e) {
+    console.error('[Agent]', e);
+    body.innerHTML = '⚠ The agent could not finish: ' + esc(e.message);
+  } finally {
+    isGen = false;
+    msgEl.scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
 window.sendMsg = async function() {
   if (isGen) return;
+  if (activeSlm?.pipeline && window.HRAgents) return runAgentTurn();
   if (!engine) {
     const inp = document.getElementById('chatInput');
     const txt = inp?.value?.trim();
@@ -7838,8 +8712,10 @@ window.sendMsg = async function() {
   }
 
   const inp = document.getElementById('chatInput');
-  const userText = inp.value.trim();
+  let userText = inp.value.trim();
   if (!userText && !attachedFiles.length) return;
+  // A document sent without a question: summarise it rather than stopping.
+  if (!userText && attachedFiles.some(f => f.ephemeral)) userText = 'Summarize the attached document(s).';
 
   inp.value = '';
   inp.style.height = 'auto';
@@ -7963,14 +8839,18 @@ window.sendMsg = async function() {
     // 3. Model Config & RAG Search (moved to the top of the try block to detect if KB has the information)
     const kbChunks = activeSlm?.kbChunks || [];
     const hasKb = kbChunks.length > 0;
-    const base = activeSlm?.systemPrompt || activeSlm?.role || 'You are a helpful AI assistant.';
+    const base = chatBasePrompt();
     let srcInfo = null;
     const modelKey = activeSlm?.modelKey || 'llama3b';
-    let requestedMaxTok = activeSlm?.params?.maxTok || 1024;
+    let requestedMaxTok = chatPersonaParams().maxTok;
     const isHtmlIntent = /\b(website|webpage|page|html|css|js|javascript|app|dashboard|preview|mockup|ui|interface)\b/i.test(userText);
     const isExportIntent = /\b(export|download|save|print|pdf|word|excel|docx|xlsx|csv|sheet|spreadsheet|file|document|report)\b/i.test(userText);
     const isPptxIntent = /\b(slide|presentation|powerpoint|pptx|deck|ppt)\b/i.test(userText) || filesToProcess.some(f => f.type === 'pptx');
-    const hasSpreadsheet = filesToProcess.some(f => (f.type === 'xlsx' || f.type === 'csv') && f.fullDataset);
+    // Spreadsheets sent now, or else the one attached earlier in this chat.
+    let sheetFiles = filesToProcess.filter(f => (f.type === 'xlsx' || f.type === 'csv') && f.fullDataset);
+    if (!sheetFiles.length && currentChatSpreadsheet()) sheetFiles = [currentChatSpreadsheet()];
+    if (sheetFiles.length) window._lastUploadedSpreadsheet = sheetFiles[0];
+    const hasSpreadsheet = sheetFiles.length > 0;
 
     // Detect conversational / small-talk queries that should NEVER trigger Loop Engineering
     const isConversationalQuery = /^(hi|hello|hey|howdy|yo|sup|greetings|good\s*(morning|afternoon|evening|night)|thanks|thank you|ok|okay|sure|yes|no|bye|goodbye|see you|cheers|great|nice|cool|awesome|got it|sounds good|alright|perfect)[!?.]*$/i.test(userText.trim())
@@ -7979,10 +8859,29 @@ window.sendMsg = async function() {
     if (isHtmlIntent || isExportIntent || isPptxIntent || hasSpreadsheet) {
       requestedMaxTok = 4096;
     }
-    const temp = activeSlm?.params?.temp ?? 0.1;
+    // A chat with attached documents is always grounded in them,
+    // whatever the assistant's Strict Mode setting (files attached now or
+    // earlier in this chat).
+    const docChat = filesToProcess.some(f => f.ephemeral) || currentChatDocs().length > 0;
     const isStrict = !!(activeSlm?.strictMode);
+    // Without attachments, the assistant's knowledge base is searched by the
+    // engine too (re-indexed only when it changes). null = engine unavailable,
+    // so the in-browser knowledge-base search below is used instead.
+    let kbCorpus = null;
+    if (!docChat && hasKb) {
+      setStatus('Preparing knowledge base...');
+      kbCorpus = await LogmarkEngine.syncKnowledgeBase(LogmarkEngine.corpusName('kb', activeSlm?.id || activeSlm?.name), kbChunks);
+      setStatus('Thinking...');
+    }
+    const engineChat = docChat || !!kbCorpus;
+    // Answers only from the sources: attachments always, a knowledge base in Strict Mode.
+    const groundedChat = docChat || (!!kbCorpus && isStrict);
+    const notFoundReply = docChat ? DOC_NOT_FOUND_REPLY : LogmarkEngine.NOT_FOUND_KB;
+    const temp = groundedChat ? Math.min(0.1, chatPersonaParams().temp) : chatPersonaParams().temp;
 
-    const RAG_INSTRUCTIONS = isStrict
+    const RAG_INSTRUCTIONS = groundedChat
+      ? LogmarkEngine.groundingRules(notFoundReply)
+      : isStrict
       ? 'STRICT INSTRUCTIONS: You MUST answer ONLY using the KNOWLEDGE BASE, any ATTACHED DOCUMENTS/WEBPAGES, or WEB SEARCH RESULTS provided. If the question is not answered by these sources, respond with: "I can only answer questions related to ' + (activeSlm?.name || 'this topic') + '. This question falls outside my knowledge base." Do NOT use any general knowledge. Do NOT guess or infer beyond the provided context.'
       : 'INSTRUCTIONS: Answer using the KNOWLEDGE BASE, any ATTACHED DOCUMENTS/WEBPAGES, or WEB SEARCH RESULTS as your primary source. Cite sources where possible. If they have partial info, supplement with general knowledge where needed.';
 
@@ -8028,7 +8927,7 @@ window.sendMsg = async function() {
     // ChatGPT-Style Automatic Spreadsheet Intent Parser (Loop Engineering)
     let autoCalcResult = "";
     if (hasSpreadsheet) {
-      const excelFile = filesToProcess.find(f => (f.type === 'xlsx' || f.type === 'csv') && f.fullDataset);
+      const excelFile = sheetFiles[0];
       if (excelFile) {
         const dataset = excelFile.fullDataset;
         const headers = excelFile.headers || [];
@@ -8089,15 +8988,13 @@ window.sendMsg = async function() {
 
     let dataAnalysisInstruction = "";
     if (hasSpreadsheet) {
-      for (const f of filesToProcess) {
-        if ((f.type === 'xlsx' || f.type === 'csv') && f.fullDataset) {
-          metadataPrompt += `\n[Spreadsheet Metadata: ${f.name}]\nColumns: ${f.headers.join(', ')}\nTotal Rows: ${f.fullDataset.length} rows\n`;
-        }
+      for (const f of sheetFiles) {
+        metadataPrompt += `\n[Spreadsheet Metadata: ${f.name}]\nColumns: ${f.headers.join(', ')}\nTotal Rows: ${f.fullDataset.length} rows (all rows, computed from the whole file)\nColumn summary:\n${profileSpreadsheet(f)}\n`;
       }
       dataAnalysisInstruction = 
         '\n\n=== SPREADSHEET CODE INTERPRETER & QUERY INSTRUCTIONS ===\n' +
         'An Excel/CSV spreadsheet is attached. You have two ways to answer spreadsheet queries:\n' +
-        '1. FOR SIMPLE LOOKUPS/QUESTIONS: Use the provided spreadsheet text preview (first 50 rows) and the local [AUTOMATIC DATA CALCULATION] outputs to write a clear, direct conversational answer. You do NOT need to write code for simple lookups.\n' +
+        '1. FOR SIMPLE LOOKUPS/QUESTIONS: The ATTACHED DOCUMENT PASSAGES contain only the rows that best match the question, not the whole sheet. For totals, counts and "how many" questions use the SPREADSHEET SUMMARY and AUTOMATIC DATA CALCULATION blocks: they are computed from every row of the file and count as part of the document. Write a clear, direct answer; you do NOT need to write code for simple lookups.\n' +
         '2. FOR COMPLEX AGGREGATIONS, DATA SUMMARY, OR CHARTS: Write a JS data aggregation function inside a `javascript` code block. The system will execute this block locally on the full dataset and render any chart you specify. Your JS code block must define the function `analyze(data)` exactly as shown:\n' +
         '```javascript\n' +
         'function analyze(data) {\n' +
@@ -8140,7 +9037,11 @@ window.sendMsg = async function() {
         '- SIMULATED REAL-TIME DATA FEEDS: You can build simulated real-time data feeds based on the uploaded spreadsheet records! Use `setInterval` or timers to append rows from the dataset sequentially (e.g. one row every 2 seconds) to animate a streaming chart.';
       activeInstructions += "\n" + htmlCapabilitiesInstruction;
     }
-    if (hasSpreadsheet) {
+    // The analyze() code runner is for charts and custom analysis; counts,
+    // filters and averages come from the engine's exact calculations, which
+    // small models get right far more often than code they write.
+    const wantsAnalysis = /\b(chart|graph|plot|visuali[sz]e|trend|dashboard|analy[sz]e|analysis|correlat)/i.test(userText);
+    if (hasSpreadsheet && wantsAnalysis) {
       activeInstructions += "\n" + dataAnalysisInstruction;
     }
 
@@ -8149,7 +9050,9 @@ window.sendMsg = async function() {
     // Search KB
     let topDocs = [];
     let kbFound = false;
-    if (hasKb) {
+    // Document chats answer from the chat's documents only, so the assistant's
+    // knowledge base isn't mixed in.
+    if (hasKb && !engineChat) {
       logStep('Knowledge Retrieval', 'Searching vector database and keyword indexes.');
       const topK = activeSlm?.params?.topK || 6;
       const {sources, found, topDocs: matchedDocs, searchMode} = await hybridSearch(userText, kbChunks, topK);
@@ -8360,10 +9263,10 @@ window.sendMsg = async function() {
       imageNote = "\n\n[Note: Image attached — local WebLLM is text-only; image shown as label only]";
     }
 
-    const hasContext = (topDocs.length > 0 || urls.length > 0 || filesToProcess.length > 0 || !!searchContext || !!wikiContext || !!mcpToolContext);
+    const hasContext = (engineChat || topDocs.length > 0 || urls.length > 0 || filesToProcess.length > 0 || !!searchContext || !!wikiContext || !!mcpToolContext);
 
     // 4. Token Budget Allocation
-    const ctxLimit = MODEL_CTX[modelKey] || DEFAULT_CTX;
+    const ctxLimit = engineChat ? await getRealCtx(modelKey) : (MODEL_CTX[modelKey] || DEFAULT_CTX);
     const SAFETY = 256;
     const maxOutToks = Math.min(requestedMaxTok, Math.floor(ctxLimit * 0.40));
     const inputBudget = ctxLimit - maxOutToks - SAFETY;
@@ -8378,9 +9281,85 @@ window.sendMsg = async function() {
     let usedContextTok = 0;
     let contextParts = [];
 
-    // A. Attached Documents (Highest context priority)
+    // A. Attached documents (or the assistant's knowledge base): one engine
+    // search per question. The engine returns whole numbered passages with
+    // file/page citations fitted to the token budget, plus exact facts
+    // computed over every row of any spreadsheets (`computed`).
+    let docResult = null;
+    let docError = null;
+    let calcNote = '';
+    if (engineChat) {
+      if (!userText.trim()) {
+        clearInterval(jokeInterval);
+        hasFirstChunk = true;
+        msgEl.querySelector('.body').innerHTML = '📁 Document ready. Ask me a question about it and I will answer only from its contents, with page citations.';
+        return;
+      }
+      setStatus(docChat ? "Searching this chat's documents..." : 'Searching the knowledge base...');
+      // On a laptop the model reads the prompt at ~80 tokens/s, so every 1,000
+      // passage tokens add ~12s before the first word. 900 tokens kept the
+      // measured answers correct (Llama-3.2-3B, labour-codes questions) and cut
+      // the wait from ~46s to ~18s. Cloud and remote GPU servers keep 4096.
+      const localModel = engine !== CloudEngine && /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(getModelServerUrl());
+      const DOC_CONTEXT_CAP = localModel ? 900 : 4096;
+      const histReserve = Math.min(1024, Math.floor(ctxLimit * 0.15));
+      const docBudgetTok = Math.max(400, Math.min(DOC_CONTEXT_CAP, inputBudget - instTok - userTok - histReserve - 128));
+      try {
+        docResult = await LogmarkEngine.query(docChat ? chatCorpusName(currentSessionId) : kbCorpus, userText, docBudgetTok);
+      } catch (e) {
+        docError = e.message;
+      }
+      const computed = LogmarkEngine.computedBlock(docResult);
+      const hasPassages = !!(docResult?.hits?.length && docResult.context);
+      console.log('[Docs] retrieval', docResult && { mode: docResult.mode, found: docResult.found, confidence: docResult.confidence, threshold: docResult.threshold, hits: docResult.hits?.length, computed: (docResult.computed || []).length });
+
+      // Grounded chats with no passages and no computed facts (or the engine
+      // down) answer without calling the model, so there is nothing to
+      // hallucinate. A low gate score alone does not stop the model: the gate
+      // rejects ordinary questions ("summarize this", filler words absent from
+      // the document), and the grounding rules already make the model reply
+      // notFoundReply when the passages don't hold the answer.
+      if (groundedChat && (docError || (!hasPassages && !computed))) {
+        clearInterval(jokeInterval);
+        hasFirstChunk = true;
+        let html;
+        if (docError) {
+          html = `⚠ I couldn't search ${docChat ? "this chat's documents" : 'the knowledge base'}: ${esc(docError)}. Start the engine (logmark-core serve) and ask again.`;
+        } else {
+          html = esc(notFoundReply);
+          const best = docResult?.hits?.[0];
+          if (best) {
+            const unknown = (docResult.unknown_terms || []).length ? ` · not in the documents: ${esc(docResult.unknown_terms.join(', '))}` : '';
+            html += `<div style="margin-top:6px;font-size:10px;color:var(--text3)">Closest passage: ${esc(best.source)}${best.page ? ', p. ' + best.page : ''} (relevance ${docResult.confidence.toFixed(2)} &lt; ${docResult.threshold.toFixed(2)})${unknown}</div>`;
+          }
+          chatHistory.push({ role: 'user', content: userText });
+          chatHistory.push({ role: 'assistant', content: notFoundReply });
+          saveChatHistoryToFile();
+        }
+        msgEl.querySelector('.body').innerHTML = html;
+        logStep('Document Retrieval', docError ? 'Engine unreachable.' : 'No passages found; model not called.');
+        msgEl._auditLog = auditLog;
+        return;
+      }
+
+      if (hasPassages) {
+        // Non-strict knowledge-base chats keep the KNOWLEDGE BASE label their instructions refer to.
+        const label = docChat ? 'ATTACHED DOCUMENT PASSAGES' : (groundedChat ? 'KNOWLEDGE BASE PASSAGES' : 'KNOWLEDGE BASE');
+        const docBlock = `=== ${label} ===\n` + docResult.context + `\n=== END ${label} ===`;
+        contextParts.push(docBlock);
+        usedContextTok += estTokens(docBlock);
+        logStep('Document Retrieval', `${docResult.hits.length} cited passages via ${docResult.mode} search (relevance ${docResult.confidence.toFixed(2)}).`);
+      }
+      if (computed) {
+        contextParts.push(computed);
+        usedContextTok += estTokens(computed);
+        calcNote = LogmarkEngine.CALC_NOTE;
+        logStep('Spreadsheet Calculation', `Exact figures computed over all rows of ${(docResult.computed || []).length} table(s).`);
+      }
+    }
+
     let filesContextParts = [];
-    const nonImg = filesToProcess.filter(f => !f.isImage);
+    const nonImg = filesToProcess.filter(f => !f.isImage && !f.ephemeral);
     for (const f of nonImg) {
       let fileHeader = `\n[File: ${f.name}${f.type ? ' (' + f.type.toUpperCase() + ')' : ''}]\n`;
       let headerTok = estTokens(fileHeader);
@@ -8402,7 +9381,7 @@ window.sendMsg = async function() {
     }
 
     // Inject spreadsheet metadata summary so AI always knows column structure & row count
-    if (hasSpreadsheet && metadataPrompt) {
+    if (hasSpreadsheet && metadataPrompt && !calcNote) {
       contextParts.push("=== SPREADSHEET SUMMARY ===\n" + metadataPrompt.trim() + "\n=== END SPREADSHEET SUMMARY ===");
     }
 
@@ -8502,10 +9481,6 @@ window.sendMsg = async function() {
       contextParts.push("=== KNOWLEDGE BASE ===\n" + kbContextParts.join("\n\n") + "\n=== END KNOWLEDGE BASE ===");
     }
 
-    if (metadataPrompt) {
-      contextParts.push(metadataPrompt);
-    }
-
     // Compile final system prompt
     let finalPrompt = base;
     
@@ -8517,7 +9492,11 @@ window.sendMsg = async function() {
     if (isStrict && !hasContext) {
       finalPrompt = base + '\n\nSTRICT INSTRUCTION: No relevant information in KB or attachments. Refuse.\n\n' + fullInstructions;
     } else {
-      finalPrompt = base + "\n\n" + contextParts.join("\n\n") + "\n\n" + fullInstructions;
+      // "✍ My style" is not sent to the model: it is applied to finished drafts
+      // in code (see applyToDraft below). Style instructions in the prompt made
+      // 3B models drop citations, answer off-topic questions and pad drafts with
+      // invented reasons (tested on Llama-3.2-3B).
+      finalPrompt = base + "\n\n" + contextParts.join("\n\n") + "\n\n" + fullInstructions + (calcNote ? "\n" + calcNote : "");
     }
 
     // 5. Chat History Slicing (prioritize prompt + attachments over history)
@@ -8546,11 +9525,20 @@ window.sendMsg = async function() {
 
     try { if (engine && !engine._generating) await engine.resetChat(); } catch (e) {}
 
+    console.log('--- SYSTEM PROMPT ---', safeSystemPrompt);
     const safeMsgs = [{role: 'system', content: safeSystemPrompt}, ...recentHistory, {role: 'user', content: safeUserQuery}];
     
     const renderStreamingMessage = (text) => {
       if (!text) return '';
       let processed = text;
+      
+      if (window.developerMode) {
+        processed = processed.replace(/<think>/g, '<div class="cot-box" style="background:#f3f4f6; border-left:4px solid #8b5cf6; padding:10px; margin:10px 0; font-size:11px; color:#4b5563; font-family:monospace;"><strong>🧠 Chain of Thought:</strong><br>');
+        processed = processed.replace(/<\/think>/g, '</div>');
+      } else {
+        processed = processed.replace(/<think>[\s\S]*?(<\/think>|$)/g, '');
+      }
+      
       const loaderStyle = '<style>@keyframes spin { to { transform: rotate(360deg); } }</style>';
       // Replace html blocks
       processed = processed.replace(/```html([\s\S]*?)(```|$)/gi, (match, content, close) => {
@@ -8607,37 +9595,58 @@ window.sendMsg = async function() {
 
     // 6. Inference Call with Closed-Loop Self-Critique (Loop Engineering)
     const runInference = async (messagesList) => {
-      const stream = await engine.chat.completions.create({
-        messages: messagesList,
-        temperature: temp,
-        max_tokens: maxTok,
-        repetition_penalty: 1.15,
-        stream: true
-      });
-      let responseText = '';
-      for await (const chunk of stream) {
-        if (abortCtrl.signal.aborted) break;
-        const text = chunk.choices[0]?.delta?.content || '';
-        if (text) {
-          responseText += text;
-          if (isRegenerating) {
-            msgEl.querySelector('.stream-content').innerHTML = renderStreamingMessage(responseText);
-          } else {
-            if (!hasFirstChunk) {
-              hasFirstChunk = true;
-              clearInterval(jokeInterval);
-              msgEl.querySelector('.body').innerHTML = '';
+        // Repeated document questions: the same prompt (same passages, same
+        // history, same model) gets the stored answer instantly.
+        const cacheKey = engineChat && !isRegenerating ? await AnswerCache.key(modelKey, temp, maxTok, messagesList) : null;
+        const cached = cacheKey && AnswerCache.get(cacheKey);
+        if (cached) {
+          hasFirstChunk = true;
+          clearInterval(jokeInterval);
+          msgEl.querySelector('.body').innerHTML = renderStreamingMessage(cached);
+          logStep('Answer Cache', 'Same question and passages as an earlier answer; reused it without running the model.');
+          return cached;
+        }
+        const stream = await engine.chat.completions.create({
+          messages: messagesList,
+          temperature: temp,
+          max_tokens: maxTok,
+          repetition_penalty: 1.15,
+          stream: true
+        });
+        let responseText = '';
+        for await (const chunk of stream) {
+          if (abortCtrl.signal.aborted) break;
+          const text = chunk.choices[0]?.delta?.content || '';
+          if (text) {
+            responseText += text;
+            if (isRegenerating) {
+              msgEl.querySelector('.stream-content').innerHTML = renderStreamingMessage(responseText);
+            } else {
+              if (!hasFirstChunk) {
+                hasFirstChunk = true;
+                clearInterval(jokeInterval);
+                msgEl.querySelector('.body').innerHTML = '';
+              }
+              msgEl.querySelector('.body').innerHTML = renderStreamingMessage(responseText);
             }
-            msgEl.querySelector('.body').innerHTML = renderStreamingMessage(responseText);
           }
         }
-      }
-      return responseText;
+
+        if (cacheKey && responseText.trim() && !abortCtrl.signal.aborted) AnswerCache.put(cacheKey, responseText);
+        return responseText;
     };
 
     let out = '';
     let isRegenerating = false;
     hasFirstChunk = false;
+
+    if (window.developerMode && contextParts.length > 0) {
+      const devCtx = document.createElement('div');
+      devCtx.className = 'dev-context';
+      devCtx.style = "margin-bottom:10px; font-size:10px; padding:8px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; max-height:200px; overflow-y:auto; font-family:monospace; color:var(--text3); white-space:pre-wrap;";
+      devCtx.innerHTML = "<strong>🛠 Developer Mode - Final RAG Context:</strong><br><br>" + contextParts.join("\n\n").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      msgEl.insertBefore(devCtx, msgEl.querySelector('.body'));
+    }
 
     try {
       // Run 1: Draft response
@@ -8733,6 +9742,15 @@ Please write a corrected, fully grounded response that resolves these issues. Us
         }
       }
       
+      // "✍ My style": the user's greeting, sign-off and spelling, applied in
+      // code to drafts (letters, emails, messages) only. Nothing is generated.
+      const styleDraft = !!(window.WritingStyle && WritingStyle.isOn(currentSessionId))
+        && /\b(draft|write|compose|e-?mail|letter|announce|announcement|reply|respond|message|memo|circular|notice|invite|invitation)\b/i.test(userText);
+      if (styleDraft && out.trim() && !out.includes(notFoundReply)) {
+        out = WritingStyle.applyToDraft(out);
+        logStep('Writing Style', "Applied the user's greeting, sign-off and spelling to the draft.");
+      }
+
       // Finalize formatted rendering
       if (hasFirstChunk) {
         const streamContainer = msgEl.querySelector('.stream-content');
@@ -8774,6 +9792,28 @@ Please write a corrected, fully grounded response that resolves these issues. Us
       src.className = 'msg-source';
       src.innerHTML = '📚 ' + srcInfo.join(' · ');
       msgEl.appendChild(src);
+    }
+
+    if (engineChat && (docResult?.hits?.length || docResult?.computed?.length)) {
+      const src = document.createElement('div');
+      src.className = 'msg-source';
+      const cited = (docResult.hits || []).map(h =>
+        `[${h.rank}] ${esc(h.source)}${h.page ? ', p. ' + h.page + (h.page_end ? '–' + h.page_end : '') : ''}${h.sheet ? ', sheet ' + esc(h.sheet) : ''}`
+      );
+      const calculated = (docResult.computed || []).map(a =>
+        `📊 Calculated from all ${a.total_rows} rows of ${esc(a.source)}${a.sheet ? ' (' + esc(a.sheet) + ')' : ''}`
+      );
+      src.innerHTML = (cited.length ? '📄 ' + cited.join(' · ') : '') + (cited.length && calculated.length ? '<br>' : '') + calculated.join('<br>');
+      msgEl.appendChild(src);
+      // Flag answers that state things without citing any passage (answers
+      // taken from calculated spreadsheet figures need no passage number).
+      const answered = out.trim() && !out.includes(notFoundReply);
+      if (answered && !calculated.length && !/\[\d+\]/.test(out)) {
+        const warn = document.createElement('div');
+        warn.style = "margin-top:6px; font-size:11px; padding:6px 10px; background:rgba(245,166,35,0.07); border:1px solid rgba(245,166,35,0.2); border-radius:6px; color:var(--amber);";
+        warn.textContent = '⚠ This answer does not cite any passage. Check it against the sources above before relying on it.';
+        msgEl.appendChild(warn);
+      }
     }
 
     const mentionsExport = /\b(export|download|save|print|pdf|word|excel|docx|xlsx|csv|sheet|spreadsheet|file|document|report)\b/i.test(userText);
@@ -9160,7 +10200,7 @@ async function batchRun() {
   }
   
   const kbChunks=activeSlm?.kbChunks||[]; const hasKb=kbChunks.length>0;
-  const base=activeSlm?.systemPrompt||activeSlm?.role||'You are a helpful AI assistant.';
+  const base=chatBasePrompt();
   const modelKey=activeSlm?.modelKey||'llama3b';
   const requestedMaxTok=Math.min(parseInt(document.getElementById('batchMaxTokens').value)||1024, 16384);
   const temp=activeSlm?.params?.temp??0.1;
@@ -10453,6 +11493,8 @@ async function initSessions() {
 }
 
 function renderSessions() {
+  if (typeof updateStylePill === 'function') updateStylePill(); // style is per chat
+  if (typeof syncChatDocs === 'function') syncChatDocs(); // documents are per chat
   const container = document.getElementById('sessionList');
   if (!container) return;
   
@@ -10523,6 +11565,8 @@ function handleRenameKey(sessionId, event) {
 }
 
 async function createNewSession(name = null) {
+  // Documents live in a per-chat corpus, so a new chat starts empty without
+  // touching other chats' documents.
   const id = 'session_' + Date.now();
   const sessionName = name || 'New Chat ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
   const newSession = {
@@ -10536,6 +11580,7 @@ async function createNewSession(name = null) {
   chatSessions.unshift(newSession);
   await saveSessionToDisk(newSession);
   currentSessionId = id;
+  clearAttachments(); // unsent attachments belong to the chat they were added in
   
   chatHistory.length = 0;
   const chatBody = document.getElementById('chatBody');
@@ -10556,6 +11601,7 @@ async function selectSession(sessionId, shouldRender = true) {
   const session = chatSessions.find(s => s.id === sessionId);
   if (!session) return;
   
+  if (sessionId !== currentSessionId) clearAttachments(); // unsent attachments belong to the chat they were added in
   currentSessionId = sessionId;
   
   const chatBody = document.getElementById('chatBody');
@@ -10629,7 +11675,8 @@ async function deleteSession(sessionId, event) {
   if (idx === -1) return;
   
   chatSessions.splice(idx, 1);
-  
+  clearChatCorpus(sessionId);
+
   try {
     await fetch('/delete-session', {
       method: 'POST',
@@ -11064,14 +12111,14 @@ window.closeArtifact = closeArtifact;
 window.runConsoleScript = runConsoleScript;
 
 // Logmark Cloud Toggle Switch Management
-function toggleLogmarkCloudMode() {
+function toggleSlmForgeCloudMode() {
   const enabled = document.getElementById('logmarkCloudToggle').checked;
   localStorage.setItem('slmf_logmark_cloud_enabled', enabled ? 'true' : 'false');
   console.log('[Logmark Cloud] Mode toggled to:', enabled);
 }
-window.toggleLogmarkCloudMode = toggleLogmarkCloudMode;
+window.toggleSlmForgeCloudMode = toggleSlmForgeCloudMode;
 
-function initLogmarkCloudToggle() {
+function initSlmForgeCloudToggle() {
   const isEnabled = localStorage.getItem('slmf_logmark_cloud_enabled') === 'true';
   const toggleEl = document.getElementById('logmarkCloudToggle');
   if (toggleEl) {
@@ -11081,7 +12128,7 @@ function initLogmarkCloudToggle() {
 
 // Initialize sessions on delay
 setTimeout(() => {
-  initLogmarkCloudToggle();
+  initSlmForgeCloudToggle();
   autoConnectLocalModel();
   if (!localStorage.getItem('slmf_onboarded')) {
     startOnboardingWalkthrough();
@@ -11089,5 +12136,6 @@ setTimeout(() => {
 }, 1200);
 
 </script>
+  <script src="meeting-buddy.js"></script>
 </body>
 </html>

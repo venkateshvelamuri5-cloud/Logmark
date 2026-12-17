@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════
- *  SLM FORGE — Database Adapter Layer  v1.0
+ *  LOGMARK — Database Adapter Layer  v1.0
  *  Plug-and-play: swap DB without touching app code.
  *
  *  HOW TO SWITCH:
@@ -34,20 +34,10 @@ const SLM_CONFIG = {
   // REST_BASE_URL: 'https://api.yourcompany.com/slmforge',
   // REST_API_KEY: 'your-api-key',
 
-  // ── Super Admins — always works, no DB needed ──
-  // Password is stored as btoa(password) — change these immediately after setup
-  SUPER_ADMINS: [
-    {
-      email:    'hello@logmark-ai.com',
-      name:     'Logmark Executive',
-      passHash: btoa('Admin@SLMForge2025'),   // change this
-    },
-    {
-      email:    'admin@slmforge.com',          // bypass admin — always works
-      name:     'SLM Forge Admin',
-      passHash: btoa('SLMForge@Admin2025'),    // change this
-    },
-  ],
+  // ── Super Admins — REMOVED (security hardening) ──
+  // Client-side hardcoded admin credentials have been removed.
+  // Admin login is verified server-side via /api/auth/login
+  // (bcrypt hashes in appData, HMAC-signed session tokens).
 
   // App version
   VERSION: '4.0.0',
@@ -299,6 +289,11 @@ class SupabaseAdapter extends DBAdapter {
         activeVersion: meta.activeVersion || meta.active_version || p.active_version || p.activeVersion || '1.0.0',
         params: meta.params || p.params || {},
         strictMode: meta.strictMode !== undefined ? meta.strictMode : (meta.strict_mode !== undefined ? meta.strict_mode : (p.strict_mode || p.strictMode || false)),
+        personas: Array.isArray(meta.personas) ? meta.personas : undefined,
+        defaultPersonaId: meta.defaultPersonaId || '',
+        allowPersonaSwitch: !!meta.allowPersonaSwitch,
+        disableUserPersonas: !!meta.disableUserPersonas,
+        dependencies: Array.isArray(meta.dependencies) ? meta.dependencies : [],
         status: p.status || 'published',
         published_at: p.published_at || ''
       };
@@ -342,7 +337,15 @@ class SupabaseAdapter extends DBAdapter {
       icon: profile.icon || '🤖',
       activeVersion: profile.activeVersion || profile.active_version || profile.version || '1.0.0',
       params: profile.params || {},
-      strictMode: !!(profile.strictMode || profile.strict_mode)
+      strictMode: !!(profile.strictMode || profile.strict_mode),
+      dependencies: Array.isArray(profile.dependencies) ? profile.dependencies : [],
+      widgetEnabled: profile.widgetEnabled !== undefined ? profile.widgetEnabled : true,
+      widgetWebhookUrl: profile.widgetWebhookUrl || '',
+      widgetFormsJson: profile.widgetFormsJson || '[]',
+      personas: Array.isArray(profile.personas) ? profile.personas : [],
+      defaultPersonaId: profile.defaultPersonaId || '',
+      allowPersonaSwitch: !!profile.allowPersonaSwitch,
+      disableUserPersonas: !!profile.disableUserPersonas
     };
     const record = {
       id: profile.id,
@@ -533,10 +536,10 @@ class AirtableAdapter extends DBAdapter {
 
   async getProfiles(email, role) {
     const rows = await this._list('SLM_Profiles', `{status}='published'`);
-    if (role==='admin'||role==='developer') return { profiles:rows };
+    if (role === 'admin') return { profiles: rows };
     const ac = await this._list('Access_Control', `{user_email}='${email}'`);
     const ids = new Set(ac.map(r=>r.profile_id));
-    return { profiles: rows.filter(p=>ids.has(p.id)) };
+    return { profiles: rows.filter(p=>ids.has(p.id) || p.isPublic !== false) };
   }
 
   async write(collection, data) {
@@ -584,10 +587,10 @@ class LocalAdapter extends DBAdapter {
 
   async getProfiles(email, role) {
     const profiles = this._get('published_profiles', []);
-    if (role==='admin'||role==='developer') return { profiles };
+    if (role === 'admin') return { profiles };
     const ac = this._get('access_control', []);
     const ids = new Set(ac.filter(r=>r.email===email).map(r=>r.profileId));
-    return { profiles: profiles.filter(p=>ids.has(p.id)) };
+    return { profiles: profiles.filter(p=>ids.has(p.id) || p.isPublic !== false) };
   }
 
   async publishProfile(profile) {
@@ -695,33 +698,43 @@ function createDBAdapter() {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  SUPER ADMIN AUTH — fully client-side, no DB needed
+//  SUPER ADMIN AUTH — server-side only (security hardening)
 // ═══════════════════════════════════════════════════════════
-function checkSuperAdmin(email, pass) {
-  const e = email.toLowerCase().trim();
-  const h = btoa(pass);
-  const found = SLM_CONFIG.SUPER_ADMINS.find(a =>
-    a.email.toLowerCase() === e && a.passHash === h
-  );
-  if (!found) return null;
-  return {
-    success:    true,
-    name:       found.name,
-    email:      found.email,
-    role:       'admin',
-    org:        '',
-    appAccess:  ['forge', 'studio', 'orchestrator'],
-    isSuperAdmin: true,
-  };
+async function checkSuperAdmin(email, pass) {
+  try {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    if (!data || data.success !== true || !data.user) return null;
+    if (data.token) localStorage.setItem('slmf_auth_token', data.token);
+    return {
+      success:    true,
+      name:       data.user.name,
+      email:      data.user.email,
+      role:       'admin',
+      org:        '',
+      appAccess:  data.user.appAccess || ['forge', 'studio', 'orchestrator'],
+      isSuperAdmin: true,
+    };
+  } catch (e) {
+    console.warn('[auth] Server-side admin verification unavailable:', e.message);
+    return null;
+  }
 }
 
 function isSuperAdminEmail(email) {
-  return SLM_CONFIG.SUPER_ADMINS.some(a => a.email.toLowerCase() === email.toLowerCase().trim());
+  return !!email && email.toLowerCase().trim() === 'hello@logmark-ai.com';
 }
 
 // Singleton
 let db = createDBAdapter();
 window.db = db;
+  window.checkSuperAdmin = checkSuperAdmin;
+  window.isSuperAdminEmail = isSuperAdminEmail;
 
 async function loadDynamicConfig() {
   try {

@@ -1,4 +1,13 @@
 const { app, BrowserWindow, Menu, session, dialog, shell } = require('electron');
+// The app is named Logmark again, which moves Electron's default profile folder
+// (chats, assistants, settings in localStorage) to %APPDATA%\Logmark. Keep using
+// the folder that the SLM Forge builds wrote to, so nothing a user saved is lost.
+try {
+  const _legacyProfile = require('path').join(app.getPath('appData'), 'SLM Forge');
+  if (require('fs').existsSync(_legacyProfile)) app.setPath('userData', _legacyProfile);
+} catch (_) { /* keep the default profile folder */ }
+app.setName('Logmark');
+if (process.platform === 'win32') app.setAppUserModelId('com.slmforge.app');
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
@@ -117,11 +126,16 @@ const modelsDir = path.join(userDataDir, 'models');
 if (!fs.existsSync(binDir)) fs.mkdirSync(binDir, { recursive: true });
 if (!fs.existsSync(modelsDir)) fs.mkdirSync(modelsDir, { recursive: true });
 
-// First-boot migration from Logmark -> Logmark to preserve GGUF models and bin files
+// The Rust document engine (logmark-core). An installed app keeps it in
+// app.asar.unpacked: an .exe cannot run from inside the asar archive.
+const ENGINE_DIR = path.join(__dirname, 'logmark-core').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
+const ENGINE_EXE = path.join(ENGINE_DIR, 'target', 'release', 'logmark-core.exe');
+
+// First-boot migration from the old logmark folder to preserve GGUF models and bin files
 try {
   const oldUserDataDir = path.join(app.getPath('appData'), 'logmark');
   if (fs.existsSync(oldUserDataDir)) {
-    console.log('[Migration] Logmark directory found. Migrating assets to slm-forge...');
+    console.log('[Migration] Logmark directory found. Migrating assets to the current data folder...');
     const oldModelsDir = path.join(oldUserDataDir, 'models');
     if (fs.existsSync(oldModelsDir)) {
       const files = fs.readdirSync(oldModelsDir);
@@ -503,7 +517,7 @@ function findExecutable(dir, filename) {
 async function resolveLatestTag() {
   try {
     const res = await fetch('https://api.github.com/repos/ggml-org/llama.cpp/releases/latest', {
-      headers: { 'User-Agent': 'SLM-Forge' }
+      headers: { 'User-Agent': 'Logmark' }
     });
     if (res.ok) {
       const data = await res.json();
@@ -709,8 +723,10 @@ function startLlamaServer(modelPath, useGpu = true, ctxSize = 8192) {
   }
 
   const os = require('os');
-  // Optimize thread count (too many threads cause context thrashing on CPU)
-  const threads = Math.min(8, Math.max(1, Math.floor(os.cpus().length / 2)));
+  // Optimize thread count (too many threads cause context thrashing on CPU).
+  // 6 measured fastest on a 12th-gen i5 (4 performance + 8 efficiency cores):
+  // more threads land on the slow cores and generation slows down.
+  const threads = Math.min(6, Math.max(1, Math.floor(os.cpus().length / 2)));
   const args = [
     '--host', '127.0.0.1',
     '--port', '49160',
@@ -783,10 +799,79 @@ async function waitForLlamaServer(timeoutMs = 15000) {
   throw new Error('Llama server failed to start or pass health check in time.');
 }
 
+// ── Knowledge-base store ──
+// Knowledge bases are saved as gzip-compressed JSON files in the app data
+// folder instead of localStorage (which Chromium caps at ~5-10 MB, the cause
+// of the old "17 files" limit). public/kb-store.js is the client side.
+const KB_DIR = path.join(userDataDir, 'kb');
+function handleKbStore(req, res, rawUrl) {
+  const fs = require('fs');
+  const zlib = require('zlib');
+  const send = (code, obj) => {
+    res.writeHead(code, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(obj));
+  };
+  // A custom header forces a CORS preflight, so other local web pages
+  // cannot write here.
+  if (req.headers['x-slm-kb'] !== '1') return send(403, { error: 'Forbidden' });
+  try { fs.mkdirSync(KB_DIR, { recursive: true }); } catch (e) {}
+
+  if (rawUrl === '/api/kb/ping') return send(200, { ok: true, dir: KB_DIR });
+
+  const m = rawUrl.match(/^\/api\/kb\/blob\/([A-Za-z0-9._-]{1,200})$/);
+  if (!m || m[1].includes('..')) return send(404, { error: 'Not found' });
+  const file = path.join(KB_DIR, m[1] + '.json.gz');
+
+  if (req.method === 'GET') {
+    fs.readFile(file, (err, buf) => {
+      if (err) return send(404, { error: 'No such knowledge base file' });
+      zlib.gunzip(buf, (e2, raw) => {
+        if (e2) return send(500, { error: 'Knowledge base file is damaged: ' + e2.message });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(raw);
+      });
+    });
+    return;
+  }
+
+  if (req.method === 'PUT') {
+    const parts = [];
+    req.on('data', c => parts.push(c));
+    req.on('end', () => {
+      const raw = Buffer.concat(parts);
+      const first = raw.length ? String.fromCharCode(raw[0]) : '';
+      if (first !== '[' && first !== '{') return send(400, { error: 'Expected JSON' });
+      zlib.gzip(raw, { level: 6 }, (e2, gz) => {
+        if (e2) return send(500, { error: e2.message });
+        const tmp = file + '.tmp';
+        fs.writeFile(tmp, gz, e3 => {
+          if (e3) return send(500, { error: 'Could not write ' + file + ': ' + e3.message });
+          fs.rename(tmp, file, e4 => {
+            if (e4) return send(500, { error: e4.message });
+            send(200, { ok: true, bytes: gz.length, rawBytes: raw.length });
+          });
+        });
+      });
+    });
+    return;
+  }
+
+  if (req.method === 'DELETE') {
+    fs.unlink(file, () => send(200, { ok: true }));
+    return;
+  }
+
+  send(405, { error: 'Method not allowed' });
+}
+
 // Create a lightweight static server to prevent file:// protocol ESM and Worker restrictions
 function startLocalServer() {
   server = http.createServer((req, res) => {
     let rawUrl = req.url.split('?')[0];
+
+    // Knowledge-base files on disk (see handleKbStore)
+    if (rawUrl.startsWith('/api/kb/')) { handleKbStore(req, res, rawUrl); return; }
+
 
     // Streaming Proxy route for shared guest chat requests
     if (rawUrl === '/v1/chat/completions') {
@@ -871,6 +956,241 @@ function startLocalServer() {
     }
 
     // Endpoint to retrieve the active shared preview metadata directly
+                // NEW ARCHITECTURE: Save Agent Workspace
+    if (req.method === 'POST' && rawUrl === '/api/save_agent') {
+      let body = '';
+      req.on('data', chunk => body += chunk);
+      req.on('end', () => {
+        try {
+          const data = JSON.parse(body);
+          const agentName = (data.profile.name || 'Untitled_Agent').replace(/[^a-zA-Z0-9_]/g, '');
+          const fs = require('fs');
+          const path = require('path');
+          
+          const agentDir = path.join(__dirname, 'agents', agentName);
+          if (!fs.existsSync(agentDir)) fs.mkdirSync(agentDir, { recursive: true });
+          
+          fs.writeFileSync(path.join(agentDir, 'config.json'), JSON.stringify(data.profile, null, 2));
+          fs.writeFileSync(path.join(agentDir, 'vector_store.json'), JSON.stringify(data.vectors, null, 2));
+          
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ status: 'success', path: agentDir }));
+        } catch(e) {
+          res.writeHead(500); res.end(JSON.stringify({ error: e.message }));
+        }
+      });
+      return;
+    }
+    
+    // NEW ARCHITECTURE: Publish Encrypted SLM
+    if (req.method === 'POST' && rawUrl === '/api/publish_slm') {
+      let body = '';
+      req.on('data', chunk => body += chunk);
+      req.on('end', () => {
+        try {
+          const data = JSON.parse(body);
+          const crypto = require('crypto');
+          const fs = require('fs');
+          const path = require('path');
+          
+          const agentName = (data.profile.name || 'Untitled_Agent').replace(/[^a-zA-Z0-9_]/g, '');
+          const slmPath = path.join(__dirname, 'public', 'exports', `${agentName}.slm`);
+          
+          if (!fs.existsSync(path.dirname(slmPath))) fs.mkdirSync(path.dirname(slmPath), { recursive: true });
+          
+          // AES-256 Encryption
+          const algorithm = 'aes-256-gcm';
+          const key = crypto.randomBytes(32); // In production this would be KMS-managed
+          const iv = crypto.randomBytes(16);
+          const cipher = crypto.createCipheriv(algorithm, key, iv);
+          
+          const payload = JSON.stringify({ profile: data.profile, vectors: data.vectors });
+          let encrypted = cipher.update(payload, 'utf8', 'hex');
+          encrypted += cipher.final('hex');
+          const authTag = cipher.getAuthTag().toString('hex');
+          
+          // Write the proprietary binary format
+          const outData = JSON.stringify({ iv: iv.toString('hex'), tag: authTag, data: encrypted });
+          fs.writeFileSync(slmPath, outData);
+          
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ status: 'success', downloadUrl: `/exports/${agentName}.slm` }));
+        } catch(e) {
+          res.writeHead(500); res.end(JSON.stringify({ error: e.message }));
+        }
+      });
+      return;
+    }
+
+
+    if (req.method === 'POST' && rawUrl === '/api/infer') {
+        let body = '';
+        req.on('data', chunk => body += chunk);
+        req.on('end', () => {
+            try {
+                const { model, query, context } = JSON.parse(body);
+                const path = require('path');
+                const { exec } = require('child_process');
+                
+                const qFile = path.join(__dirname, 'temp_query.txt');
+                const cFile = path.join(__dirname, 'temp_context.txt');
+                require('fs').writeFileSync(qFile, query || '', 'utf8');
+                require('fs').writeFileSync(cFile, context || '', 'utf8');
+                
+                const enginePath = ENGINE_EXE;
+                
+                exec(`"${enginePath}" infer --model "${model || 'phi-3.5'}" --query-file "${qFile}" --context-file "${cFile}"`, {
+                    cwd: ENGINE_DIR,
+                    maxBuffer: 20 * 1024 * 1024
+                }, (error, stdout, stderr) => {
+                    try { require('fs').unlinkSync(qFile); } catch(e){}
+                    try { require('fs').unlinkSync(cFile); } catch(e){}
+                    
+                    if (error) {
+                        res.writeHead(500);
+                        return res.end(JSON.stringify({ error: error.message }));
+                    }
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(stdout);
+                });
+            } catch(e) {
+                res.writeHead(500);
+                res.end(JSON.stringify({ error: e.message }));
+            }
+        });
+        return;
+    }
+
+    if (req.method === 'POST' && rawUrl === '/api/ingest') {
+        let body = '';
+        req.on('data', chunk => body += chunk);
+        req.on('end', () => {
+            try {
+                const { fileContent, ext } = JSON.parse(body);
+                const path = require('path');
+                const { exec } = require('child_process');
+                
+                const tempFile = path.join(__dirname, `temp_ingest_${Date.now()}.${ext}`);
+                require('fs').writeFileSync(tempFile, Buffer.from(fileContent, 'base64'));
+                
+                const enginePath = ENGINE_EXE;
+                
+                exec(`"${enginePath}" ingest --path "${tempFile}" --format "${ext}"`, {
+                    cwd: ENGINE_DIR,
+                    maxBuffer: 50 * 1024 * 1024
+                }, (error, stdout, stderr) => {
+                    try { require('fs').unlinkSync(tempFile); } catch(e){}
+                    if (error) {
+                        res.writeHead(500);
+                        return res.end(JSON.stringify({ error: error.message }));
+                    }
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(stdout);
+                });
+            } catch(e) {
+                res.writeHead(500);
+                res.end(JSON.stringify({ error: e.message }));
+            }
+        });
+        return;
+    }
+    if (req.method === 'POST' && rawUrl === '/api/chunk') {
+      let body = '';
+      req.on('data', chunk => body += chunk);
+      req.on('end', () => {
+        try {
+          const { text, strategy } = JSON.parse(body);
+          if (!text) {
+            res.writeHead(400);
+            return res.end(JSON.stringify({ error: 'Missing text' }));
+          }
+          
+          const path = require('path');
+          const { exec } = require('child_process');
+          const enginePath = ENGINE_EXE;
+          
+          const safeStrat = (strategy || 'recursive').replace(/"/g, '');
+          const tempFile = path.join(__dirname, 'temp_chunk_input.txt');
+          require('fs').writeFileSync(tempFile, text, 'utf8');
+          
+          exec(`"${enginePath}" chunk --strategy "${safeStrat}" --file "${tempFile}"`, { 
+              cwd: ENGINE_DIR,
+              maxBuffer: 10 * 1024 * 1024 
+          }, (error, stdout, stderr) => {
+              try { require('fs').unlinkSync(tempFile); } catch(e){}
+            if (error) {
+              console.error('[Chunk] Engine error:', stderr);
+              res.writeHead(500);
+              return res.end(JSON.stringify({ error: error.message }));
+            }
+            
+            try {
+              const jsonMatch = stdout.match(/\{.*\}/s);
+              if (!jsonMatch) throw new Error("Invalid output format from engine");
+              
+              const result = JSON.parse(jsonMatch[0]);
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify(result));
+            } catch (e) {
+              console.error('[Chunk] Parse error:', e);
+              res.writeHead(500);
+              res.end(JSON.stringify({ error: 'Failed to parse engine output' }));
+            }
+          });
+        } catch(e) {
+          res.writeHead(400);
+          res.end();
+        }
+      });
+      return;
+    }
+    if (req.method === 'POST' && rawUrl === '/api/embed') {
+      let body = '';
+      req.on('data', chunk => body += chunk);
+      req.on('end', () => {
+        try {
+          const { text } = JSON.parse(body);
+          if (!text) {
+            res.writeHead(400);
+            return res.end(JSON.stringify({ error: 'Missing text' }));
+          }
+          
+          const path = require('path');
+          const { exec } = require('child_process');
+          const enginePath = ENGINE_EXE;
+          
+          const safeText = text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ');
+          
+          exec(`"${enginePath}" embed --text "${safeText}"`, { 
+              cwd: ENGINE_DIR,
+              maxBuffer: 10 * 1024 * 1024 
+          }, (error, stdout, stderr) => {
+            if (error) {
+              console.error('[Embed] Engine error:', stderr);
+              res.writeHead(500);
+              return res.end(JSON.stringify({ error: error.message }));
+            }
+            
+            try {
+              const jsonMatch = stdout.match(/\[.*\]/s);
+              if (!jsonMatch) throw new Error("Invalid output format from engine");
+              
+              const embedding = JSON.parse(jsonMatch[0]);
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ embedding }));
+            } catch (e) {
+              console.error('[Embed] Parse error:', e);
+              res.writeHead(500);
+              res.end(JSON.stringify({ error: 'Failed to parse engine output' }));
+            }
+          });
+        } catch(e) {
+          res.writeHead(400);
+          res.end();
+        }
+      });
+      return;
+    }
     if (req.method === 'GET' && rawUrl.startsWith('/api/get-active-preview')) {
       const respondPreview = () => {
         res.writeHead(200, {
@@ -2288,14 +2608,14 @@ function startLocalServer() {
       req.on('end', () => {
         try {
           const { subject, bodyText, toEmail } = JSON.parse(body);
-          const safeSubject = (subject || 'SLM Forge Response').replace(/'/g, "''");
+          const safeSubject = (subject || 'Logmark Response').replace(/'/g, "''");
           const safeBody = (bodyText || '').replace(/'/g, "''").replace(/\n/g, '<br>');
           const safeTo = (toEmail || '').replace(/'/g, "''");
           const cmd = `powershell -Command "$outlook = New-Object -ComObject Outlook.Application; $mail = $outlook.CreateItem(0); $mail.To = '${safeTo}'; $mail.Subject = '${safeSubject}'; $mail.HTMLBody = '${safeBody}'; $mail.Display()"`;
           exec(cmd, (error) => {
             if (error) {
               console.warn('[main.js] Outlook COM object failed, falling back to mailto:', error.message);
-              const mailtoUrl = `mailto:${encodeURIComponent(toEmail || '')}?subject=${encodeURIComponent(subject || 'SLM Forge Response')}&body=${encodeURIComponent(bodyText || '')}`;
+              const mailtoUrl = `mailto:${encodeURIComponent(toEmail || '')}?subject=${encodeURIComponent(subject || 'Logmark Response')}&body=${encodeURIComponent(bodyText || '')}`;
               shell.openExternal(mailtoUrl).then(() => {
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ success: true, fallback: true }));
@@ -4583,7 +4903,9 @@ async function ensurePythonAndDependencies() {
 }
 
 function startPythonFastAPIServer() {
-  const backendDir = path.join(__dirname, 'backend');
+  // In an installed app the backend is unpacked next to app.asar (see asarUnpack):
+  // a folder inside the asar archive cannot be a process's working directory.
+  const backendDir = path.join(__dirname, 'backend').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
   let pythonCmd = 'python';
   const embeddedPythonPath = path.join(__dirname, 'bin', 'python', 'python.exe');
   if (fs.existsSync(embeddedPythonPath)) {
@@ -4594,6 +4916,13 @@ function startPythonFastAPIServer() {
   pythonProcess = spawn(pythonCmd, ['-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', '49150'], {
     cwd: backendDir,
     env: { ...process.env }
+  });
+
+  // Without Python on this PC the spawn fails. Log it instead of crashing the app
+  // with a "JavaScript error in the main process" dialog: only this backend is lost.
+  pythonProcess.on('error', err => {
+    console.error('[FastAPI Server] Could not start Python backend:', err.message);
+    pythonProcess = null;
   });
 
   pythonProcess.stdout.on('data', data => {
@@ -4609,8 +4938,45 @@ function startPythonFastAPIServer() {
   });
 }
 
+// Document engine (logmark-core) that indexes chat attachments on :8080.
+// Started here so the chat never depends on a hand-launched (possibly stale) copy.
+let docEngineProcess = null;
+function startDocEngine() {
+  const engineDir = ENGINE_DIR;
+  const enginePath = ENGINE_EXE;
+  const req = http.get('http://127.0.0.1:8080/api/health', { timeout: 1500 }, res => {
+    let body = '';
+    res.on('data', c => body += c);
+    res.on('end', () => {
+      let health = {};
+      try { health = JSON.parse(body); } catch (e) {}
+      if (!('embeddings' in health)) {
+        console.warn('[Doc Engine] An outdated engine is using port 8080; document chat will not work until it is closed.');
+      }
+    });
+  });
+  req.on('timeout', () => req.destroy());
+  req.on('error', () => {
+    if (!fs.existsSync(enginePath)) {
+      console.warn('[Doc Engine] Not found at', enginePath);
+      return;
+    }
+    console.log('[Doc Engine] Starting', enginePath);
+    // Installed: document indexes live in the user's app data (writable, kept across updates).
+    const env = app.isPackaged ? { ...process.env, LOGMARK_CORPUS_DIR: path.join(userDataDir, 'corpora') } : process.env;
+    docEngineProcess = spawn(enginePath, ['serve', '--port', '8080'], { cwd: engineDir, env, windowsHide: true });
+    docEngineProcess.stdout.on('data', d => console.log(`[Doc Engine] ${d.toString().trim()}`));
+    docEngineProcess.stderr.on('data', d => console.error(`[Doc Engine] ${d.toString().trim()}`));
+    docEngineProcess.on('close', code => {
+      console.log(`[Doc Engine] Exited with code ${code}`);
+      docEngineProcess = null;
+    });
+  });
+}
+
 app.whenReady().then(() => {
   startLocalServer();
+  startDocEngine();
   // Start silent background downloader for llama.cpp binary
   checkAndDownloadBinary().catch(() => {});
 
@@ -4655,6 +5021,9 @@ app.on('will-quit', () => {
   stopLlamaServer();
   if (pythonProcess) {
     try { pythonProcess.kill(); } catch(e) {}
+  }
+  if (docEngineProcess) {
+    try { docEngineProcess.kill(); } catch(e) {}
   }
   // Terminate all MCP child processes
   for (const name in mcpProcesses) {

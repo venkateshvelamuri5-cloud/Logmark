@@ -1,0 +1,17 @@
+{
+  "id": "agent-hr-dashboard",
+  "name": "HR Dashboard Deck Agent",
+  "category": "HR Ops",
+  "desc": "Builds a PowerPoint dashboard from your HR tracker: headcount, joiners, exits and attrition by department, location and gender, all calculated from every row.",
+  "starters": [
+    "Build this month's HR dashboard deck from the attached tracker",
+    "What is our 12-month attrition by department?",
+    "Create the leadership HR deck"
+  ],
+  "icon": "P",
+  "modelKey": "llama3b",
+  "strictMode": false,
+  "pipeline": "dashboardDeck",
+  "version": "1.0.0",
+  "systemPrompt": "HR Dashboard Deck Agent: builds a PowerPoint dashboard from a tracker in code."
+}

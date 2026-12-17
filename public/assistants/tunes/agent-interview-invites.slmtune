@@ -1,0 +1,17 @@
+{
+  "id": "agent-interview-invites",
+  "name": "Interview Invites Agent",
+  "category": "HR Ops",
+  "desc": "Turns an interview schedule into calendar invites (.ics) and email drafts for each candidate, and flags interviewers who are double-booked.",
+  "starters": [
+    "Create interview invites for the attached schedule",
+    "Check the attached schedule for clashes and create invites",
+    "Create the invite for Diya only"
+  ],
+  "icon": "I",
+  "modelKey": "llama3b",
+  "strictMode": false,
+  "pipeline": "interviewInvites",
+  "version": "1.0.0",
+  "systemPrompt": "Interview Invites Agent: builds calendar invites from a schedule in code."
+}

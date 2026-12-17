@@ -1,6 +1,6 @@
 {
   "name": "logmark",
-  "version": "9.0.5",
+  "version": "9.0.10",
   "author": "Logmark",
   "description": "Logmark - Local AI Model Platform",
   "main": "main.js",
@@ -15,14 +15,22 @@
     "appId": "com.slmforge.app",
     "productName": "Logmark",
     "asarUnpack": [
-      "bin/**/*"
+      "bin/**/*",
+      "backend/**/*",
+      "logmark-core/target/release/logmark-core.exe",
+      "logmark-core/target/release/DirectML.dll",
+      "logmark-core/resources/models/**/*"
     ],
     "files": [
       "main.js",
       "package.json",
       "public/**/*",
       "resources/**/*",
-      "bin/**/*"
+      "bin/**/*",
+      "backend/**/*",
+      "logmark-core/target/release/logmark-core.exe",
+      "logmark-core/target/release/DirectML.dll",
+      "logmark-core/resources/models/**/*"
     ],
     "win": {
       "target": "nsis",
@@ -36,7 +44,11 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "shortcutName": "Logmark",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "uninstallDisplayName": "Logmark"
     }
   },
   "devDependencies": {
@@ -46,7 +58,9 @@
     "png-to-ico": "^3.0.1"
   },
   "dependencies": {
+    "acorn": "^8.18.0",
     "bcryptjs": "^3.0.3",
+    "jshint": "^2.13.6",
     "pg": "^8.22.0",
     "redis": "^4.7.1"
   }

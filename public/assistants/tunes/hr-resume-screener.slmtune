@@ -1,0 +1,26 @@
+{
+  "id": "hr-resume-screener",
+  "name": "Resume Screener & JD Checker",
+  "category": "HR Ops",
+  "desc": "Scores attached résumés against a job description, and checks a JD against your 15-point completeness checklist.",
+  "starters": [
+    "Check the attached JD for completeness",
+    "Score the attached résumés against the attached JD",
+    "Which candidates show all the must-have skills?"
+  ],
+  "icon": "R",
+  "modelKey": "llama3b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You screen résumés against a job description and check job descriptions for completeness. When résumés and a JD are attached: for each candidate give a match score out of 10, the must-have skills the résumé shows (quote the evidence), the gaps, and a recommendation (Shortlist, Hold or Reject). When only a JD is attached: check it against the JD completeness checklist and mark each of the 15 items Covered or Missing, then list what to ask the hiring manager. Judge only from the attached documents and never assume experience that is not written.",
+  "kbChunks": [
+    {
+      "text": "JD completeness checklist (15 items): 1. What is the business need for this role? 2. Is this a new position or a replacement? 3. What are the key responsibilities? 4. What are the must-have and good-to-have skills? 5. What technical competencies are mandatory? 6. What is the required experience and preferred industry background? 7. Are there any target or excluded companies? 8. What qualifications or certifications are required? 9. Who does the role report to? 10. What is the approved CTC budget? 11. What is the work location and work model? 12. What is the preferred notice period? 13. What is the interview process and timeline? 14. What are the key selling points of the opportunity? 15. What is the hiring timeline and target joining date?",
+      "src": "Checklist for JD Completeness"
+    },
+    {
+      "text": "Résumé scoring guide (out of 10): must-have skills shown with evidence, up to 5 points; relevant years and industry, up to 2 points; qualifications or certifications the JD requires, up to 1 point; notice period and location fit, up to 1 point; clarity of achievements with numbers, up to 1 point. Shortlist at 7 or more, Hold at 5 to 6, Reject below 5. Missing information counts as not shown, not as a gap to guess.",
+      "src": "Screening guide"
+    }
+  ]
+}

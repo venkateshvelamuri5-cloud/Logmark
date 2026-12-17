@@ -206,7 +206,7 @@ export default async function handler(req, res) {
     let apiRes;
     
     if (groqApiKey) {
-      const groqModel = req.body.model || 'llama-3.1-8b-instant';
+      const groqModel = req.body.model || 'llama3-8b-8192';
       apiRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {

@@ -1,0 +1,30 @@
+{
+  "id": "hr-data-analyst",
+  "name": "HR Data Analyst",
+  "category": "HR Ops",
+  "desc": "Exact answers from HR spreadsheets: headcount, attrition, leave, hiring pipeline and trackers, calculated from every row.",
+  "starters": [
+    "How many candidates can join within 15 days?",
+    "What is the average expected CTC?",
+    "How many candidates are there per notice period?"
+  ],
+  "icon": "D",
+  "modelKey": "llama3b",
+  "strictMode": true,
+  "version": "1.0.0",
+  "systemPrompt": "You analyse HR spreadsheets the user attaches, such as headcount, attrition, leave, hiring pipeline and candidate trackers. Give exact figures from the calculated results and the rows provided, show how each figure was worked out, and point out data issues such as blank cells or text in number columns. Do not estimate or extrapolate beyond the data.",
+  "kbChunks": [
+    {
+      "text": "Attrition rate for a period = exits in the period / average headcount in the period x 100. Average headcount = (opening headcount + closing headcount) / 2. Voluntary attrition counts resignations only; involuntary counts terminations.",
+      "src": "HR metric definitions"
+    },
+    {
+      "text": "Time to hire = days from requisition approval (or job posting) to offer acceptance. Offer acceptance rate = offers accepted / offers made x 100. Pipeline conversion at a stage = candidates moving to the next stage / candidates entering the stage x 100.",
+      "src": "HR metric definitions"
+    },
+    {
+      "text": "Absenteeism rate = unplanned absence days / total scheduled working days x 100. Leave utilisation = leave days taken / leave days entitled x 100.",
+      "src": "HR metric definitions"
+    }
+  ]
+}

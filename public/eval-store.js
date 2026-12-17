@@ -529,6 +529,11 @@ const EvalStore = {
   // Returns: { total, thumbsUp, thumbsDown, satisfactionRate, corrections[] }
   async getRlhfStats(profile_id) {
     await this.init();
+    // Guard: undefined/null profile ids are not valid IndexedDB keys and
+    // would reject the promise, aborting any caller loop (e.g. Network Analytics)
+    if (profile_id === undefined || profile_id === null || profile_id === '') {
+      return { total: 0, thumbsUp: 0, thumbsDown: 0, satisfactionRate: null, corrections: [] };
+    }
 
     // Try server first (has merged local + Supabase data)
     try {

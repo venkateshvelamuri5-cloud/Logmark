@@ -206,7 +206,7 @@ export default async function handler(req, res) {
             { role: 'system', content: systemPrompt },
             { role: 'user', content: cleanPrompt }
           ],
-          model: 'llama-3.1-8b-instant',
+          model: 'llama3-8b-8192',
           temperature: 0.2,
           max_tokens: 4096
         })

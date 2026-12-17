@@ -1028,6 +1028,7 @@
   </div>
 </div>
 
+<script src="kb-store.js"></script>
 <script>
   // Unified Request router supporting direct cloud keys and local llama-servers on port 49160
   async function makeModelCompletionRequest(modelKey, systemPrompt, history, onChunk) {
@@ -1250,9 +1251,9 @@
       const isCloudEnabled = localStorage.getItem('slmf_logmark_cloud_enabled') === 'true';
       if (isCloudEnabled) {
         logTerminal(`[Logmark Cloud] Routing query to Vercel central completion proxy...`);
-        let mappedModel = 'llama-3.1-8b-instant';
+        let mappedModel = 'llama3-8b-8192';
         if (modelKey.includes('7b') || modelKey.includes('8b')) {
-          mappedModel = 'llama-3.1-8b-instant';
+          mappedModel = 'llama3-8b-8192';
         } else if (modelKey.includes('70b')) {
           mappedModel = 'llama-3.1-70b-versatile';
         }

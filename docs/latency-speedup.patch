@@ -1,0 +1,108 @@
+diff --git a/main.js b/main.js
+index 879a9c4..7cf1808 100644
+--- a/main.js
++++ b/main.js
+@@ -723,8 +723,10 @@ function startLlamaServer(modelPath, useGpu = true, ctxSize = 8192) {
+   }
+ 
+   const os = require('os');
+-  // Optimize thread count (too many threads cause context thrashing on CPU)
+-  const threads = Math.min(8, Math.max(1, Math.floor(os.cpus().length / 2)));
++  // Optimize thread count (too many threads cause context thrashing on CPU).
++  // 6 measured fastest on a 12th-gen i5 (4 performance + 8 efficiency cores):
++  // more threads land on the slow cores and generation slows down.
++  const threads = Math.min(6, Math.max(1, Math.floor(os.cpus().length / 2)));
+   const args = [
+     '--host', '127.0.0.1',
+     '--port', '49160',
+diff --git a/public/index.html b/public/index.html
+index 1cc5559..1071a15 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -7478,6 +7478,46 @@ function renderChatDocsBar(names) {
+ // The context size the model server was actually started with (it can be
+ // lower than MODEL_CTX, e.g. capped at 4096 on CPU), falling back to MODEL_CTX.
+ const _realCtxCache = {};
++// Answers to document questions, keyed by a hash of the exact prompt. The
++// prompt holds the retrieved passages, so an edited or re-uploaded document
++// changes the key and never serves a stale answer.
++const AnswerCache = (() => {
++  const STORE = 'logmark_answer_cache_v1';
++  const MAX = 200;
++  let map;
++  function load() {
++    if (map) return map;
++    try { map = new Map(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch (e) { map = new Map(); }
++    return map;
++  }
++  function save() {
++    try { localStorage.setItem(STORE, JSON.stringify([...map])); } catch (e) { /* storage full: keep in memory */ }
++  }
++  async function key(modelKey, temp, maxTok, messages) {
++    try {
++      const data = new TextEncoder().encode(JSON.stringify([modelKey, temp, maxTok, messages]));
++      const buf = await crypto.subtle.digest('SHA-256', data);
++      return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
++    } catch (e) { return null; }
++  }
++  function get(k) {
++    const m = load();
++    if (!m.has(k)) return null;
++    const v = m.get(k);
++    m.delete(k); m.set(k, v); // most recently used last
++    return v;
++  }
++  function put(k, v) {
++    const m = load();
++    m.delete(k); m.set(k, v);
++    while (m.size > MAX) m.delete(m.keys().next().value);
++    save();
++  }
++  function clear() { map = new Map(); try { localStorage.removeItem(STORE); } catch (e) {} }
++  return { key, get, put, clear };
++})();
++window.AnswerCache = AnswerCache;
++
+ async function getRealCtx(modelKey) {
+   const fallback = MODEL_CTX[modelKey] || DEFAULT_CTX;
+   if (_realCtxCache[modelKey]) return _realCtxCache[modelKey];
+@@ -9256,7 +9296,12 @@ window.sendMsg = async function() {
+         return;
+       }
+       setStatus(docChat ? "Searching this chat's documents..." : 'Searching the knowledge base...');
+-      const DOC_CONTEXT_CAP = 4096; // keeps prompt processing fast on CPU
++      // On a laptop the model reads the prompt at ~80 tokens/s, so every 1,000
++      // passage tokens add ~12s before the first word. 900 tokens kept the
++      // measured answers correct (Llama-3.2-3B, labour-codes questions) and cut
++      // the wait from ~46s to ~18s. Cloud and remote GPU servers keep 4096.
++      const localModel = engine !== CloudEngine && /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(getModelServerUrl());
++      const DOC_CONTEXT_CAP = localModel ? 900 : 4096;
+       const histReserve = Math.min(1024, Math.floor(ctxLimit * 0.15));
+       const docBudgetTok = Math.max(400, Math.min(DOC_CONTEXT_CAP, inputBudget - instTok - userTok - histReserve - 128));
+       try {
+@@ -9550,6 +9595,17 @@ window.sendMsg = async function() {
+ 
+     // 6. Inference Call with Closed-Loop Self-Critique (Loop Engineering)
+     const runInference = async (messagesList) => {
++        // Repeated document questions: the same prompt (same passages, same
++        // history, same model) gets the stored answer instantly.
++        const cacheKey = engineChat && !isRegenerating ? await AnswerCache.key(modelKey, temp, maxTok, messagesList) : null;
++        const cached = cacheKey && AnswerCache.get(cacheKey);
++        if (cached) {
++          hasFirstChunk = true;
++          clearInterval(jokeInterval);
++          msgEl.querySelector('.body').innerHTML = renderStreamingMessage(cached);
++          logStep('Answer Cache', 'Same question and passages as an earlier answer; reused it without running the model.');
++          return cached;
++        }
+         const stream = await engine.chat.completions.create({
+           messages: messagesList,
+           temperature: temp,
+@@ -9576,6 +9632,7 @@ window.sendMsg = async function() {
+           }
+         }
+ 
++        if (cacheKey && responseText.trim() && !abortCtrl.signal.aborted) AnswerCache.put(cacheKey, responseText);
+         return responseText;
+     };
+ 

@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<script src="kb-store.js"></script>
+<script src="personas.js"></script>
 <script src="config.js">
 // Auto-fixed missing window exports
 window.onChunkStrategyChange = onChunkStrategyChange;
@@ -12,6 +14,7 @@ window.switchToProfile = switchToProfile;
 </script>
 <script src="resources/bcrypt.js"></script>
 <script src="pdfjs/pdf.min.js"></script>
+<script src="engine-client.js"></script>
 <script src="pdfjs/xlsx.full.min.js"></script>
 <script src="pdfjs/chart.js"></script>
 <script src="eval-store.js"></script>
@@ -324,8 +327,9 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
   <div class="lp-foot">
     <div class="lp-stat">Total: <b id="lpTotal">0</b> · Published: <b id="lpPub">0</b></div>
     <div style="margin-top:6px">
-      <button class="btn btn-ghost" style="width:100%;padding:5px;font-size:10px" onclick="document.getElementById('importIn').click()">⬆ Import .slmtune</button>
-      <input type="file" id="importIn" accept=".slmtune,.json" style="display:none" onchange="importProfile(this)">
+      <button class="btn btn-ghost" style="width:100%;padding:5px;font-size:10px" onclick="document.getElementById('importIn').click()">⬆ Import .zip / .slmtune</button>
+      <input type="file" id="importIn" accept=".zip,.slmtune,.json" style="display:none" onchange="importProfile(this)">
+      <button class="btn btn-ghost" style="width:100%;padding:5px;font-size:10px;margin-top:4px" onclick="exportProfileZip()" title="Assistant, personas and knowledge base in one compressed file">⬇ Export assistant as .zip</button>
     </div>
   </div>
 </div>
@@ -568,38 +572,31 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
           <p>Upload the documents this SLM should know about. These files stay within the browser and get chunked into a searchable index. End users will never see these documents directly — they just get answers grounded in them.</p>
         </div>
 
-        <!-- Chunking Strategy Selector -->
-        <div class="step-card" style="margin-bottom:14px">
-          <h3>🔪 Chunking Strategy</h3>
-          <p style="font-size:11px;color:var(--muted);margin-bottom:12px">Controls how your documents are split into retrievable pieces. Choose based on your document type.</p>
-          <select id="chunkStrategy" onchange="onChunkStrategyChange()" style="width:100%;padding:9px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-size:12px;outline:none;cursor:pointer;margin-bottom:12px">
-            <option value="hierarchical">🏗️ Hierarchical Semantic (Default) — Heading-aware, structured docs</option>
-            <option value="recursive">🔄 Recursive Character — General purpose, any document type</option>
-            <option value="semantic_boundary">🧠 Semantic Boundary — Embedding-based topic shifts (Advanced)</option>
-            <option value="contextual_overlap">🔗 Contextual Overlap — Cross-section boundary awareness (Advanced)</option>
-            <option value="dense_passage">📊 Dense Passage — Boilerplate-filtering, policy docs (Advanced)</option>
-            <option value="sliding_window">🪟 Sliding Window — Dense technical docs with overlap</option>
-            <option value="paragraph">¶ Paragraph-based — Essays, articles, narrative content</option>
-            <option value="sentence">💬 Sentence-based — Short QA, conversational content</option>
-            <option value="fixed">📏 Fixed Size — Raw logs, unstructured text</option>
-          </select>
-          <div id="chunkStrategyInfo" style="display:none;padding:12px 14px;border-radius:8px;background:var(--surface2);border:1px solid var(--border2);font-size:11px;line-height:1.7"></div>
-          <div id="chunkPreviewWrap" style="display:none;margin-top:10px">
-            <div style="font-size:11px;font-weight:700;color:var(--a2);margin-bottom:6px">📄 Live Chunk Preview <span style="font-weight:400;color:var(--muted)">(first uploaded document)</span></div>
-            <div id="chunkPreviewList" style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
-          </div>
-        </div>
+        
 
         <div class="step-card">
           <div class="kb-drop" id="kbDrop" onclick="document.getElementById('kbFile').click()">
             <div style="font-size:32px">📁</div>
             <h4>Drop files here or click to upload</h4>
-            <p>PDF, TXT, Markdown, JSON, CSV — all parsed locally</p>
-            <input type="file" id="kbFile" multiple accept=".pdf,.txt,.md,.json,.csv" onchange="addKbFiles(this.files)">
+            <p>PDF (incl. scanned), Word, Excel, CSV, TXT, Markdown, JSON — read locally by the document engine</p>
+            <input type="file" id="kbFile" multiple accept=".pdf,.docx,.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt,.md,.json" onchange="addKbFiles(this.files)">
           </div>
 
-          <div class="kb-file-list" id="kbFileList"></div>
-
+                              <div class="kb-file-list" id="kbFileList"></div>
+          
+          <!-- PURE RUST CHUNKING PIPELINE UI -->
+          <div id="rustChunkingDashboard" style="display:none; margin-top:16px; background:var(--surface2); padding:16px; border-radius:8px; border:1px solid var(--border2);">
+            <h4 style="font-size:14px; margin-bottom:12px; color:var(--text);">🦀 Rust Hardware-Accelerated Ingestion</h4>
+            <div id="fileTypeGroups" style="margin-bottom:16px;"></div>
+            
+            <button class="btn btn-primary" style="width:100%; padding:10px; margin-bottom:12px;" onclick="previewRustChunking()">Preview Data Slicing (Native Rust)</button>
+            
+            <div id="rustChunkPreviewArea" style="display:none;">
+              <h4 style="font-size:12px; color:var(--text2); margin-bottom:8px;">Live Slice Preview</h4>
+              <div id="rustChunkPreviewContent" style="background:var(--bg); padding:12px; border-radius:6px; font-family:monospace; font-size:11px; color:var(--text); max-height:200px; overflow-y:auto; line-height:1.6;"></div>
+              <button class="btn btn-primary" style="width:100%; margin-top:12px;" onclick="commitRustChunks()">✅ Commit & Embed into Vector Matrix</button>
+            </div>
+          </div>
           <!-- Web Scraper & Crawler -->
           <div style="margin-top:16px;border-top:1px dashed var(--border2);padding-top:16px">
             <h4 style="font-size:12px;margin-bottom:10px;color:var(--text2)">🌐 Web Scraper & URL Crawler</h4>
@@ -634,9 +631,9 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
             <div class="kb-stat"><div class="kb-stat-n" id="kbWordN">0</div><div class="kb-stat-l">Words</div></div>
             <div class="kb-stat"><div class="kb-stat-n" id="kbEmbedN" style="color:var(--a2)">—</div><div class="kb-stat-l">Embedded</div></div>
           </div>
-        </div>
+          </div>
 
-        <!-- TopK Advisor -->
+          <!-- TopK Advisor -->
         <div class="step-card" style="margin-top:14px">
           <h3>🎯 TopK Advisor</h3>
           <p style="font-size:11px;color:var(--muted);margin-bottom:10px">How many chunks to retrieve per query. Higher = more context but slower and noisier.</p>
@@ -856,9 +853,51 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
           </div>
         </div>
 
+        <!-- PERSONAS -->
+        <div class="step-card" id="personaCard">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+            <h3 style="margin:0">🎭 Personas</h3>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost" style="font-size:11px;padding:6px 10px" onclick="addStarterPersonas()">＋ Add starter personas</button>
+              <button class="btn btn-primary" style="font-size:11px;padding:6px 10px" onclick="openPersonaEditor()">＋ New persona</button>
+            </div>
+          </div>
+          <p>Same assistant, same knowledge base, different voice. A persona changes tone, audience and style. Your role, knowledge base and strict-mode rules still apply.</p>
+          <div id="personaList" style="margin-top:8px"></div>
+          <div id="personaEditor" style="display:none;margin-top:10px;border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--bg)">
+            <div id="personaEditorTitle" style="font-size:12px;font-weight:700;margin-bottom:8px">New persona</div>
+            <div style="display:grid;grid-template-columns:70px 1fr 1fr;gap:8px">
+              <div><label class="field-label">Icon</label><input class="field-input" id="perIcon" maxlength="4" placeholder="🎭"></div>
+              <div><label class="field-label">Name</label><input class="field-input" id="perName" maxlength="60" placeholder="e.g. Friendly guide"></div>
+              <div><label class="field-label">Tone</label><input class="field-input" id="perTone" list="perToneList" maxlength="60" placeholder="e.g. Friendly"><datalist id="perToneList"></datalist></div>
+            </div>
+            <div style="margin-top:8px"><label class="field-label">Audience</label><input class="field-input" id="perAudience" maxlength="120" placeholder="e.g. New employees, non-technical"></div>
+            <div style="margin-top:8px"><label class="field-label">Style instructions</label><textarea class="field-input" id="perInstr" rows="3" maxlength="1500" placeholder="How should answers sound? e.g. Warm, short sentences, end with a next step."></textarea></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+              <div><label class="field-label">Temperature (optional, 0–2)</label><input class="field-input" id="perTemp" type="number" min="0" max="2" step="0.05" placeholder="Use assistant setting"></div>
+              <div><label class="field-label">Max answer tokens (optional)</label><input class="field-input" id="perMaxTok" type="number" min="32" max="8192" step="32" placeholder="Use assistant setting"></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn btn-primary" style="font-size:11px" onclick="savePersona()">Save persona</button>
+              <button class="btn btn-ghost" style="font-size:11px" onclick="closePersonaEditor()">Cancel</button>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:11px;margin-top:10px;cursor:pointer">
+            <input type="checkbox" id="allowPersonaSwitch" onchange="setAllowPersonaSwitch(this.checked)" style="accent-color:var(--accent)">
+            Let chat users switch personas in the published assistant
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:11px;margin-top:6px;cursor:pointer">
+            <input type="checkbox" id="allowUserPersonas" onchange="setAllowUserPersonas(this.checked)" style="accent-color:var(--accent)">
+            Let chat users use their own personas with this assistant (turn off for assistants that must always sound the same)
+          </label>
+        </div>
+
         <div class="console-wrap">
           <div class="console-head">
             <span id="consoleModel">No model loaded</span>
+            <span style="margin-left:12px;display:inline-flex;align-items:center;gap:6px">Answer as
+              <select id="testPersonaSel" onchange="onTestPersonaChange(this.value)" style="font-size:10px;padding:2px 4px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text)"></select>
+            </span>
             <span style="margin-left:auto;cursor:pointer" onclick="clearConsole()">Clear</span>
           </div>
           <div class="console-out" id="consoleOut">
@@ -868,6 +907,19 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
             <input class="console-input" id="consoleIn" placeholder="Type a test question here…" onkeydown="if(event.key==='Enter')testQuery()">
             <button class="console-send" onclick="testQuery()">Run</button>
           </div>
+        </div>
+
+        <!-- PERSONA COMPARE -->
+        <div class="step-card" id="personaCompareCard" style="margin-top:16px">
+          <h3>⚖️ Compare personas side by side</h3>
+          <p>Ask one question and see how up to 3 personas answer it. Every column uses the same knowledge-base search, so the differences come only from the persona. The local model answers one at a time, so columns fill in one after another.</p>
+          <div id="comparePick" style="margin-top:8px"></div>
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <input class="field-input" id="compareIn" style="flex:1" placeholder="Type a question to compare…" onkeydown="if(event.key==='Enter')runPersonaCompare()">
+            <button class="btn btn-primary" id="compareBtn" onclick="runPersonaCompare()">Compare</button>
+          </div>
+          <div id="compareGrid" style="display:grid;gap:10px;margin-top:12px"></div>
+          <div id="compareSources" style="font-size:9px;color:var(--muted);margin-top:6px"></div>
         </div>
 
         <div class="btn-row" style="margin-top:16px">
@@ -1265,13 +1317,13 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
             <input type="text" id="abTestInput" class="field-input" placeholder="Type a validation query (e.g. Write a Python function for binary search)..." style="flex:1;" onkeydown="if(event.key==='Enter') runAbTest()">
             <button class="btn btn-primary" onclick="runAbTest()" style="padding:10px 20px; font-size:12px; font-weight:800; border:none; border-radius:6px; cursor:pointer;">Run Sandbox</button>
           </div>
-        </div>
-      </div>
-    </div>
-
+    <!-- Removed 3 extra closing divs that were breaking the layout -->
     </div><!-- wizard-body -->
   </div><!-- wizardWrap -->
 </div><!-- wizard -->
+    </div>
+    </div>
+    </div>
 </main>
 </div><!-- app -->
 
@@ -1341,25 +1393,26 @@ async function getEmbedder() {
 }
 
 async function embedText(text) {
-  const embedder = await getEmbedder();
-  if (!embedder) return null;
   try {
-    const output = await embedder(text, { pooling: 'mean', normalize: true });
-    return Array.from(output.data); // Float32Array → plain Array
+    const res = await fetch('http://127.0.0.1:49152/api/embed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json();
+    return data.embedding || null;
   } catch(e) {
-    console.warn('[Studio] Embed failed:', e.message);
+    console.error('[Studio] Rust Embedding Error:', e);
     return null;
   }
 }
 
 async function embedBatch(texts, onProgress) {
-  const embedder = await getEmbedder();
-  if (!embedder) return texts.map(() => null);
   const results = [];
   for (let i = 0; i < texts.length; i++) {
     try {
-      const output = await embedder(texts[i], { pooling: 'mean', normalize: true });
-      results.push(Array.from(output.data));
+      const embedding = await embedText(texts[i]);
+      results.push(embedding);
     } catch(e) {
       results.push(null);
     }
@@ -1418,6 +1471,9 @@ function toggleFastMode() {
   }
 }
 let examples = [], kbFiles = [], kbChunks = [];
+// Spreadsheet tables { src, sheet, headers, rows }: the engine answers counts,
+// filters and averages over every row from these.
+let kbTables = [];
 
 window.params = params;
 window.toggleFastMode = toggleFastMode;
@@ -1607,87 +1663,91 @@ async function addKbFiles(files) {
   for (const f of files) {
     window.uploadedFiles = window.uploadedFiles.filter(x => x.name !== f.name);
     window.uploadedFiles.push(f);
-    const ext = f.name.split('.').pop().toLowerCase();
-    let text = '';
+    window_pendingKbData = window_pendingKbData.filter(x => x.name !== f.name);
+    // The document engine reads the file on Preview (PDF incl. scanned pages,
+    // Word, Excel, CSV, text), keeping page and sheet numbers for citations.
+    window_pendingKbData.push({ name: f.name, file: f });
+  }
+  updateTelemetryUI(window_pendingKbData.map(x => x.file));
+}
+window.addKbFiles = addKbFiles;
+
+// Preview/commit live in this module: kbChunks, kbFiles, kbTables, toast()
+// and the render helpers are module-scoped, so a classic script cannot
+// reach them. The staging arrays (window_pending*) are classic globals.
+async function previewRustChunking() {
+  document.getElementById('rustChunkPreviewArea').style.display = 'block';
+  let contentArea = document.getElementById('rustChunkPreviewContent');
+  contentArea.innerHTML = "<span style='color:var(--muted)'>Reading files with the document engine...</span>";
+
+  window_rustStagedChunks = [];
+  window_rustStagedTables = [];
+  let previewHtml = '';
+  const textTypes = ['txt', 'md', 'json', 'csv', 'tsv'];
+
+  for (let fileData of window_pendingKbData) {
+    let ext = fileData.name.split('.').pop().toLowerCase();
+    let stratEl = document.getElementById(`strat_${ext}`);
+    let strat = stratEl ? stratEl.value : 'recursive';
+    let chunks = [], error = null;
 
     try {
-      if (ext === 'pdf') {
-        const arrBuf = await f.arrayBuffer();
+      const [r] = await LogmarkEngine.extractFiles([fileData.file], strat);
+      if (!r || r.status !== 'success') throw new Error((r && r.error) || 'No text could be extracted');
+      chunks = r.chunks.map(c => ({ text: c.text, src: fileData.name, page: c.page, page_end: c.page_end, sheet: c.sheet, heading: c.heading, overlap: c.overlap || 0 }));
+      window_rustStagedTables.push(...(r.tables || []).map(t => ({ src: fileData.name, sheet: t.sheet, headers: t.headers, rows: t.rows })));
+    } catch (e) {
+      // Engine not running: plain-text files can still go through /api/chunk.
+      if (/not running/.test(e.message) && textTypes.includes(ext)) {
         try {
-          if (typeof pdfjsLib === 'undefined') {
-            throw new Error('PDF library not loaded');
-          }
-          pdfjsLib.GlobalWorkerOptions.workerSrc = window.location.origin + '/pdfjs/pdf.worker.min.js';
-          const pdf = await pdfjsLib.getDocument({ data: arrBuf.slice(0) }).promise;
-          let extractedText = '';
-          for (let i = 1; i <= pdf.numPages; i++) {
-            const page = await pdf.getPage(i);
-            const textContent = await page.getTextContent();
-            const pageText = textContent.items.map(item => item.str).join(' ');
-            extractedText += pageText + '\n';
-          }
-          text = extractedText.trim();
-        } catch (pdfErr) {
-          console.warn('[PDF.js parsing failed, falling back to basic extraction]:', pdfErr.message);
-          // Fallback to basic decoder if pdf.js fails or is offline
-          const decoded = new TextDecoder('utf-8', {fatal:false}).decode(arrBuf);
-          const lines = decoded.split(/[\r\n\x00-\x1F]+/);
-          const readable = lines.filter(l => /[a-zA-Z]{3,}/.test(l) && l.trim().length > 5);
-          text = readable.join(' ').replace(/\s+/g,' ').trim();
-        }
-        if (!text || text.length < 50) {
-          text = `[PDF: ${f.name} — this is a scanned/image PDF or parsing yielded empty result. Please convert to .txt or .md for best results.]`;
-        }
-      } else if (ext === 'json') {
-        const raw = await f.text();
-        try {
-          const obj = JSON.parse(raw);
-          text = JSON.stringify(obj, null, 2);
-        } catch(e) { text = raw; }
+          const res = await fetch('/api/chunk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: await fileData.file.text(), strategy: strat }) });
+          const data = await res.json();
+          if (data.status === 'success') chunks = (data.chunks || []).map(c => ({ text: c, src: fileData.name }));
+          else error = data.error || 'Chunking failed';
+        } catch (e2) { error = e2.message; }
       } else {
-        // txt, md, csv — direct text read
-        text = await f.text();
+        error = e.message;
       }
-    } catch(e) {
-      text = `[Error reading ${f.name}: ${e.message}]`;
     }
 
-    // Chunk the text
-    const wordChunkSize = params.chunk || 300;
-    const chunks = chunkTextByStrategy(text, wordChunkSize);
-    const wordCount = text.split(/\s+/).filter(Boolean).length;
-
-    // Avoid duplicate files
-    const existing = kbFiles.findIndex(x=>x.name===f.name);
-    if (existing >= 0) {
-      kbChunks = kbChunks.filter(c=>c.src!==f.name);
-      kbFiles.splice(existing, 1);
+    if (error) {
+      previewHtml += `<div style="margin-bottom:8px; color:var(--danger);">${esc(fileData.name)}: ${esc(error)}</div>`;
+      continue;
     }
+    window_rustStagedChunks.push(...chunks);
+    const where = c => c.sheet ? ` <span style="color:var(--muted)">[sheet ${esc(c.sheet)}]</span>` : (c.page ? ` <span style="color:var(--muted)">[p. ${c.page}${c.page_end ? '–' + c.page_end : ''}]</span>` : '');
+    let display = chunks.slice(0, 5).map((c, i) => {
+      let bg = i % 2 === 0 ? 'rgba(76, 175, 80, 0.1)' : 'rgba(33, 150, 243, 0.1)';
+      let border = i % 2 === 0 ? '#4CAF50' : '#2196F3';
+      return `<div style="background:${bg}; border-left:3px solid ${border}; padding:6px; margin-bottom:6px;">${where(c)} ${esc(c.text.slice(0, 600))}</div>`;
+    }).join('');
+    const tableNote = window_rustStagedTables.filter(t => t.src === fileData.name).map(t => `${t.sheet ? 'sheet ' + esc(t.sheet) + ': ' : ''}${t.rows.length} rows × ${t.headers.length} columns`).join('; ');
+    previewHtml += `<div style="margin-bottom:8px; font-weight:bold; color:var(--a2);">${esc(fileData.name)} (${chunks.length} chunks via ${strat}${tableNote ? ' · table ' + tableNote + ' kept for exact counts' : ''}):</div>${display}`;
+  }
+  contentArea.innerHTML = previewHtml || "<span style='color:red'>No text returned.</span>";
+}
 
-    kbFiles.push({ name:f.name, size:f.size, chunkCount:chunks.length, wordCount });
-    kbChunks.push(...chunks.map(c=>({ text:c, src:f.name })));
+async function commitRustChunks() {
+  if (!window_rustStagedChunks.length) { toast('Nothing to add — preview the files first', 'err'); return; }
+  const names = [...new Set(window_rustStagedChunks.map(c => c.src))];
+  kbChunks = kbChunks.filter(c => !names.includes(c.src)).concat(window_rustStagedChunks);
+  kbTables = kbTables.filter(t => !names.includes(t.src)).concat(window_rustStagedTables);
+  kbFiles = kbFiles.filter(f => !names.includes(f.name));
+  for (const name of names) {
+    const file = window_pendingKbData.find(x => x.name === name)?.file;
+    kbFiles.push({ name, size: file ? file.size : 0, chunkCount: window_rustStagedChunks.filter(c => c.src === name).length });
   }
   renderKbList();
   updateKbStats();
-
-  // ── Embed chunks in background using Transformers.js ────────
-  const newChunks = kbChunks.filter(c => !c.embedding);
-  if (newChunks.length > 0) {
-    document.getElementById('kbEmbedN').textContent = '0/' + newChunks.length;
-    toast('Embedding ' + newChunks.length + ' chunks… (first time downloads ~23MB model)', 'ok');
-    embedChunksBackground(newChunks).then(() => {
-      document.getElementById('kbEmbedN').textContent = kbChunks.filter(c=>c.embedding).length + '✓';
-      toast('Semantic embeddings ready ✓', 'ok');
-    }).catch(e => {
-      document.getElementById('kbEmbedN').textContent = 'BM25';
-      console.warn('[Studio] Embedding failed, using BM25 only:', e.message);
-    });
-  }
-  // Refresh chunk preview and TopK advisor
   renderChunkPreview(kbChunks);
-  renderTopKAdvisor(params.topK);
+  document.getElementById('rustChunkingDashboard').style.display = 'none';
+  toast(`Added ${window_rustStagedChunks.length} chunks from ${names.length} file(s) to the knowledge base ✓`, 'ok');
+  window_pendingKbData = [];
+  window_rustStagedChunks = [];
+  window_rustStagedTables = [];
 }
-window.addKbFiles = addKbFiles;
+window.previewRustChunking = previewRustChunking;
+window.commitRustChunks = commitRustChunks;
 
 async function startWebScrape() {
   const urlInput = document.getElementById('webScrapeUrl');
@@ -2114,6 +2174,7 @@ function renderKbList() {
 function removeKb(i) {
   const removed = kbFiles.splice(i,1)[0];
   kbChunks = kbChunks.filter(c=>c.src!==removed.name);
+  kbTables = kbTables.filter(t=>t.src!==removed.name);
   renderKbList(); updateKbStats();
 }
 window.removeKb = removeKb;
@@ -2133,7 +2194,7 @@ function updateKbStats() {
 
 function fileIcon(name) {
   const ext = name.split('.').pop().toLowerCase();
-  const icons = { pdf:'📄', txt:'📝', md:'📝', json:'🗂️', csv:'📊' };
+  const icons = { pdf:'📄', txt:'📝', md:'📝', json:'🗂️', csv:'📊', tsv:'📊', xlsx:'📊', xlsm:'📊', xls:'📊', ods:'📊', docx:'📃' };
   return icons[ext]||'📄';
 }
 
@@ -2439,6 +2500,39 @@ async function retrieveContext(query,chunks,topK){
   return{context:relevant.map((d,i)=>`[Source ${i+1}: ${d.src}]\n${d.text}`).join('\n\n---\n\n'),sources:[...new Set(relevant.map(d=>d.src))],hasKb:true,noMatch:false,mode};
 }
 
+// Draft knowledge base searched by the document engine (same search,
+// spreadsheet calculations and rules as the chat). Falls back to the
+// in-browser keyword search when the engine is not running.
+async function studioRetrieve(q) {
+  if (!kbChunks.length) return { context: '', sources: [], noMatch: true, engine: false };
+  const corpus = await LogmarkEngine.syncKnowledgeBase(LogmarkEngine.corpusName('kbdraft', activeId || 'draft'), kbChunks, kbTables);
+  if (corpus) {
+    try {
+      const r = await LogmarkEngine.query(corpus, q, 1500);
+      const hits = (r && r.hits) || [];
+      const passages = hits.length && r.context ? '=== KNOWLEDGE BASE PASSAGES ===\n' + r.context + '\n=== END KNOWLEDGE BASE PASSAGES ===' : '';
+      const computed = LogmarkEngine.computedBlock(r);
+      const context = [passages, computed].filter(Boolean).join('\n\n');
+      const sources = [...new Set(hits.map(h => h.source + (h.page ? ' p. ' + h.page : '') + (h.sheet ? ' (' + h.sheet + ')' : '')))]
+        .concat(((r && r.computed) || []).map(a => '📊 calculated from all ' + a.total_rows + ' rows of ' + a.source));
+      return { context, sources, noMatch: !context, engine: true, computed: !!computed };
+    } catch (e) {
+      console.warn('[Studio] Engine search failed, using in-browser search:', e.message);
+    }
+  }
+  return retrieveContext(q, kbChunks, params.topK);
+}
+
+function buildEnginePrompt(base, context, computed) {
+  if (!context) return base;
+  if (strictMode) {
+    return base + '\n\n' + context + '\n\n' + LogmarkEngine.groundingRules(LogmarkEngine.NOT_FOUND_KB) + (computed ? '\n' + LogmarkEngine.CALC_NOTE : '');
+  }
+  return base + '\n\n' + context.replace(/KNOWLEDGE BASE PASSAGES/g, 'KNOWLEDGE BASE') + '\n\n' +
+    'INSTRUCTIONS: Answer the user\'s question using the KNOWLEDGE BASE above as your primary source and cite passage numbers like [1]. If the knowledge base has partial information, use it and supplement with your general knowledge where needed.' +
+    (computed ? '\n' + LogmarkEngine.CALC_NOTE : '');
+}
+
 function buildGroundedPrompt(base,context,hasKb){
   if(!hasKb||!context) return base;
   const strictInstr = strictMode
@@ -2526,6 +2620,7 @@ function onChunkStrategyChange() {
 function renderChunkPreview(chunks) {
   const wrap = document.getElementById('chunkPreviewWrap');
   const list = document.getElementById('chunkPreviewList');
+  if (!wrap || !list) return; // the preview panel is not in every layout
   const preview = chunks.slice(0, 5);
   if (!preview.length) { wrap.style.display='none'; return; }
   wrap.style.display = 'block';
@@ -2668,12 +2763,23 @@ async function testQuery() {
   const q = document.getElementById('consoleIn').value.trim(); if (!q) return;
   document.getElementById('consoleIn').value='';
   const out = document.getElementById('consoleOut');
-  out.innerHTML += `\n<span style="color:var(--a2)">YOU:</span> ${esc(q)}\n<span style="color:var(--accent)">SLM:</span> `;
+  const testPersona = SLMPersonas.find(profiles.find(x=>x.id===activeId), testPersonaId);
+  const gp = SLMPersonas.genParams(params, testPersona);
+  out.innerHTML += `\n<span style="color:var(--a2)">YOU:</span> ${esc(q)}\n<span style="color:var(--accent)">SLM${testPersona ? ' · ' + esc(testPersona.name) : ''}:</span> `;
 
-  const basePrompt = buildPrompt() || 'You are a helpful AI assistant.';
+  const basePrompt = SLMPersonas.compose(buildPrompt() || 'You are a helpful AI assistant.', testPersona);
   const hasKb = kbChunks.length > 0;
-  const {context,sources,noMatch} = await retrieveContext(q, kbChunks, params.topK);
-  const finalPrompt = buildGroundedPrompt(basePrompt, context, hasKb);
+  const {context,sources,noMatch,engine,computed} = await studioRetrieve(q);
+  // Strict Mode with the engine: same rules and refusal as the chat, and no
+  // model call when nothing in the knowledge base relates to the question.
+  if (hasKb && engine && strictMode && noMatch) {
+    out.innerHTML += esc(LogmarkEngine.NOT_FOUND_KB) + '\n\n';
+    out.scrollTop = out.scrollHeight;
+    return;
+  }
+  const finalPrompt = engine
+    ? buildEnginePrompt(basePrompt, context, computed)
+    : buildGroundedPrompt(basePrompt, context, hasKb);
 
   const t0 = performance.now();
   let tokCount = 0;
@@ -2683,7 +2789,7 @@ async function testQuery() {
     if (testEngine) {
       const stream = await testEngine.chat.completions.create({
         messages:[{role:'system',content:finalPrompt},{role:'user',content:q}],
-        temperature:params.temp, max_tokens:params.maxTok, repetition_penalty: 1.15, stream:true,
+        temperature:gp.temp, max_tokens:gp.maxTok, repetition_penalty: 1.15, stream:true,
       });
       for await (const chunk of stream) {
         const delta=chunk.choices[0]?.delta?.content||'';
@@ -2693,7 +2799,7 @@ async function testQuery() {
     } else {
       const stream = llamaChatStream(
         [{role:'system',content:finalPrompt},{role:'user',content:q}],
-        params.temp, params.maxTok
+        gp.temp, gp.maxTok
       );
       for await (const delta of stream) {
         resp+=delta; tokCount+=delta.split(/\s+/).filter(Boolean).length;
@@ -2737,6 +2843,256 @@ async function testQuery() {
   out.scrollTop=out.scrollHeight;
 }
 window.testQuery = testQuery;
+
+// ── Personas (shared prompt logic lives in public/personas.js) ──
+let testPersonaId = '';
+let editingPersonaId = null;
+const studioActiveProfile = () => profiles.find(x => x.id === activeId) || null;
+const personaLabel = per => per ? `${per.icon || '🎭'} ${per.name}` : '🤖 No persona (assistant default)';
+
+function renderPersonaPanel() {
+  const listEl = document.getElementById('personaList');
+  if (!listEl) return;
+  const p = studioActiveProfile();
+  const ps = SLMPersonas.list(p);
+  if (testPersonaId && !SLMPersonas.find(p, testPersonaId)) testPersonaId = '';
+
+  listEl.innerHTML = ps.length ? ps.map(per => {
+    const isDef = p.defaultPersonaId === per.id;
+    const meta = [per.tone, per.audience].filter(Boolean).join(' · ') || 'No tone set';
+    const extra = (per.temp != null ? ' · temp ' + per.temp : '') + (per.maxTok ? ' · max ' + per.maxTok + ' tokens' : '');
+    const instr = per.instructions ? `<div style="font-size:10px;color:var(--text2);margin-top:2px">${esc(per.instructions.slice(0, 160))}${per.instructions.length > 160 ? '…' : ''}</div>` : '';
+    return `<div class="kb-file" style="align-items:flex-start">
+      <span style="font-size:16px">${esc(per.icon || '🎭')}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:700">${esc(per.name)}${isDef ? ' <span style="font-size:9px;color:var(--a2);font-weight:600">· DEFAULT IN CHAT</span>' : ''}</div>
+        <div style="font-size:10px;color:var(--muted)">${esc(meta)}${esc(extra)}</div>
+        ${instr}
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0">
+        <button class="btn btn-ghost" style="padding:3px 8px;font-size:10px" onclick="setDefaultPersona('${per.id}')">${isDef ? 'Unset default' : 'Make default'}</button>
+        <button class="btn btn-ghost" style="padding:3px 8px;font-size:10px" onclick="openPersonaEditor('${per.id}')">Edit</button>
+        <button class="kb-file-del" onclick="deletePersona('${per.id}')">Delete</button>
+      </div>
+    </div>`;
+  }).join('') : '<div style="font-size:11px;color:var(--muted);padding:6px 0">No personas yet. Add the starter set or create your own.</div>';
+
+  const allow = document.getElementById('allowPersonaSwitch');
+  if (allow) allow.checked = !!(p && p.allowPersonaSwitch);
+  const allowUser = document.getElementById('allowUserPersonas');
+  if (allowUser) allowUser.checked = !(p && p.disableUserPersonas);
+
+  const tl = document.getElementById('perToneList');
+  if (tl && !tl.children.length) tl.innerHTML = SLMPersonas.TONES.map(t => `<option value="${esc(t)}">`).join('');
+
+  const sel = document.getElementById('testPersonaSel');
+  if (sel) {
+    sel.innerHTML = [`<option value="">${esc(personaLabel(null))}</option>`]
+      .concat(ps.map(per => `<option value="${per.id}">${esc(personaLabel(per))}</option>`)).join('');
+    sel.value = testPersonaId;
+  }
+
+  const pick = document.getElementById('comparePick');
+  if (pick) {
+    const prev = new Set([...pick.querySelectorAll('input:checked')].map(i => i.value));
+    const opts = [{ id: '', per: null }].concat(ps.map(per => ({ id: per.id, per })));
+    const valid = new Set(opts.map(o => o.id));
+    let chosen = new Set([...prev].filter(id => valid.has(id)));
+    if (chosen.size < 2) chosen = new Set(opts.slice(0, 3).map(o => o.id));
+    pick.innerHTML = opts.map(o => `<label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;margin:0 14px 6px 0;cursor:pointer">
+        <input type="checkbox" value="${o.id}" ${chosen.has(o.id) ? 'checked' : ''} onchange="limitCompare(this)" style="accent-color:var(--accent)"> ${esc(personaLabel(o.per))}</label>`).join('')
+      + (ps.length ? '' : '<div style="font-size:10px;color:var(--muted)">Add at least one persona above to compare.</div>');
+  }
+}
+window.renderPersonaPanel = renderPersonaPanel;
+
+function onTestPersonaChange(id) { testPersonaId = id || ''; }
+window.onTestPersonaChange = onTestPersonaChange;
+
+function openPersonaEditor(id) {
+  const p = studioActiveProfile();
+  if (!p) { toast('Open or create an assistant first', 'err'); return; }
+  const per = id ? SLMPersonas.find(p, id) : null;
+  editingPersonaId = per ? per.id : null;
+  const set = (elId, v) => { document.getElementById(elId).value = v == null ? '' : v; };
+  set('perIcon', per ? per.icon : '🎭');
+  set('perName', per ? per.name : '');
+  set('perTone', per ? per.tone : '');
+  set('perAudience', per ? per.audience : '');
+  set('perInstr', per ? per.instructions : '');
+  set('perTemp', per ? per.temp : '');
+  set('perMaxTok', per ? per.maxTok : '');
+  document.getElementById('personaEditorTitle').textContent = per ? 'Edit persona' : 'New persona';
+  document.getElementById('personaEditor').style.display = 'block';
+  document.getElementById('perName').focus();
+}
+window.openPersonaEditor = openPersonaEditor;
+
+function closePersonaEditor() {
+  editingPersonaId = null;
+  document.getElementById('personaEditor').style.display = 'none';
+}
+window.closePersonaEditor = closePersonaEditor;
+
+function savePersona() {
+  const p = studioActiveProfile(); if (!p) return;
+  const val = elId => document.getElementById(elId).value;
+  if (!val('perName').trim()) { toast('Give the persona a name', 'err'); return; }
+  const per = SLMPersonas.sanitize({
+    id: editingPersonaId || undefined,
+    name: val('perName'), icon: val('perIcon'), tone: val('perTone'),
+    audience: val('perAudience'), instructions: val('perInstr'),
+    temp: val('perTemp'), maxTok: val('perMaxTok'),
+  });
+  p.personas = SLMPersonas.list(p).slice();
+  const i = p.personas.findIndex(x => x.id === per.id);
+  if (i >= 0) p.personas[i] = per; else p.personas.push(per);
+  saveToStorage();
+  closePersonaEditor();
+  renderPersonaPanel();
+  toast(`Persona "${per.name}" saved ✓`, 'ok');
+}
+window.savePersona = savePersona;
+
+function deletePersona(id) {
+  const p = studioActiveProfile(); if (!p) return;
+  const per = SLMPersonas.find(p, id); if (!per) return;
+  if (!confirm(`Delete the persona "${per.name}"?`)) return;
+  p.personas = SLMPersonas.list(p).filter(x => x.id !== id);
+  if (p.defaultPersonaId === id) p.defaultPersonaId = '';
+  saveToStorage();
+  renderPersonaPanel();
+}
+window.deletePersona = deletePersona;
+
+function setDefaultPersona(id) {
+  const p = studioActiveProfile(); if (!p) return;
+  p.defaultPersonaId = p.defaultPersonaId === id ? '' : id;
+  saveToStorage();
+  renderPersonaPanel();
+}
+window.setDefaultPersona = setDefaultPersona;
+
+function setAllowPersonaSwitch(on) {
+  const p = studioActiveProfile(); if (!p) return;
+  p.allowPersonaSwitch = !!on;
+  saveToStorage();
+  toast(on ? 'Chat users can switch personas (publish to apply)' : 'Persona switcher hidden in chat (publish to apply)', 'ok');
+}
+window.setAllowPersonaSwitch = setAllowPersonaSwitch;
+
+function setAllowUserPersonas(on) {
+  const p = studioActiveProfile(); if (!p) return;
+  p.disableUserPersonas = !on;
+  saveToStorage();
+  toast(on ? 'Chat users can use their own personas (publish to apply)' : 'Chat users can no longer use their own personas here (publish to apply)', 'ok');
+}
+window.setAllowUserPersonas = setAllowUserPersonas;
+
+function addStarterPersonas() {
+  const p = studioActiveProfile();
+  if (!p) { toast('Open or create an assistant first', 'err'); return; }
+  const have = new Set(SLMPersonas.list(p).map(x => x.name.toLowerCase()));
+  const add = SLMPersonas.STARTERS.filter(s => !have.has(s.name.toLowerCase())).map(s => SLMPersonas.sanitize(s));
+  if (!add.length) { toast('Starter personas are already added', 'ok'); return; }
+  p.personas = SLMPersonas.list(p).concat(add);
+  saveToStorage();
+  renderPersonaPanel();
+  toast(`Added ${add.length} starter persona${add.length === 1 ? '' : 's'} ✓`, 'ok');
+}
+window.addStarterPersonas = addStarterPersonas;
+
+function limitCompare(cb) {
+  const checked = document.querySelectorAll('#comparePick input:checked');
+  if (checked.length > 3) { cb.checked = false; toast('Compare up to 3 at a time', 'err'); }
+}
+window.limitCompare = limitCompare;
+
+async function* streamTestCompletion(system, q, gp) {
+  const messages = [{ role: 'system', content: system }, { role: 'user', content: q }];
+  if (testEngine) {
+    const stream = await testEngine.chat.completions.create({ messages, temperature: gp.temp, max_tokens: gp.maxTok, repetition_penalty: 1.15, stream: true });
+    for await (const chunk of stream) {
+      const d = chunk.choices[0]?.delta?.content || '';
+      if (d) yield d;
+    }
+  } else {
+    yield* llamaChatStream(messages, gp.temp, gp.maxTok);
+  }
+}
+
+let compareRunning = false;
+async function runPersonaCompare() {
+  if (compareRunning) return;
+  if (!testEngine && !localLlamaReady) { await checkLocalLlama(); }
+  if (!testEngine && !localLlamaReady) { toast('No model available — start the app so llama-server runs, or load an in-browser model', 'err'); return; }
+  const q = document.getElementById('compareIn').value.trim();
+  if (!q) { toast('Type a question to compare', 'err'); return; }
+  const p = studioActiveProfile();
+  const ids = [...document.querySelectorAll('#comparePick input:checked')].map(i => i.value);
+  if (ids.length < 2) { toast('Pick at least 2 personas to compare', 'err'); return; }
+
+  const cols = ids.map(id => ({ id, per: SLMPersonas.find(p, id) }));
+  const grid = document.getElementById('compareGrid');
+  const srcEl = document.getElementById('compareSources');
+  const btn = document.getElementById('compareBtn');
+  compareRunning = true; btn.disabled = true; btn.textContent = 'Comparing…';
+  srcEl.textContent = '';
+  grid.style.gridTemplateColumns = `repeat(${cols.length}, minmax(0,1fr))`;
+  grid.innerHTML = cols.map((c, i) => `<div style="border:1px solid var(--border);border-radius:8px;background:var(--bg);padding:10px;display:flex;flex-direction:column;min-height:160px">
+      <div style="font-size:11px;font-weight:700;border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:6px">${esc(personaLabel(c.per))}</div>
+      <div id="cmpOut${i}" style="font-size:11px;line-height:1.55;color:var(--text);flex:1;overflow-y:auto;max-height:380px;white-space:pre-wrap"><span style="color:var(--muted);font-style:italic">Waiting…</span></div>
+      <div id="cmpMeta${i}" style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);margin-top:6px"></div>
+    </div>`).join('');
+
+  try {
+    const base = buildPrompt() || 'You are a helpful AI assistant.';
+    const hasKb = kbChunks.length > 0;
+    // One knowledge-base search shared by every column.
+    const { context, sources, noMatch, engine, computed } = await studioRetrieve(q);
+    for (let i = 0; i < cols.length; i++) {
+      const outEl = document.getElementById('cmpOut' + i);
+      const metaEl = document.getElementById('cmpMeta' + i);
+      if (hasKb && engine && strictMode && noMatch) { outEl.textContent = LogmarkEngine.NOT_FOUND_KB; continue; }
+      const sys = SLMPersonas.compose(base, cols[i].per);
+      const finalPrompt = engine ? buildEnginePrompt(sys, context, computed) : buildGroundedPrompt(sys, context, hasKb);
+      const gp = SLMPersonas.genParams(params, cols[i].per);
+      outEl.innerHTML = '<span style="color:var(--muted);font-style:italic">Generating…</span>';
+      const t0 = performance.now();
+      let resp = '';
+      try {
+        for await (const delta of streamTestCompletion(finalPrompt, q, gp)) {
+          resp += delta;
+          outEl.textContent = resp;
+          outEl.scrollTop = outEl.scrollHeight;
+        }
+        if (!resp) outEl.textContent = '(empty answer)';
+        const words = resp.split(/\s+/).filter(Boolean).length;
+        metaEl.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s · ${words} words · temp ${gp.temp}`;
+      } catch (e) {
+        outEl.innerHTML = `<span style="color:var(--danger)">Error: ${esc(e.message)}</span>`;
+      }
+    }
+    if (hasKb && sources && sources.length && !noMatch) srcEl.textContent = '📚 Sources used by all columns: ' + sources.join(', ');
+  } catch (e) {
+    toast('Compare failed: ' + e.message, 'err');
+  } finally {
+    compareRunning = false; btn.disabled = false; btn.textContent = 'Compare';
+  }
+}
+window.runPersonaCompare = runPersonaCompare;
+
+async function exportProfileZip() {
+  if (!activeId) { toast('Open an assistant first', 'err'); return; }
+  saveProfile();
+  const p = studioActiveProfile(); if (!p) return;
+  try {
+    const bytes = await KBStore.exportZip(p);
+    toast(`Exported ${p.name || 'assistant'} (${(bytes / 1024 / 1024).toFixed(1)} MB zip) ✓`, 'ok');
+  } catch (e) { toast('Export failed: ' + e.message, 'err'); }
+}
+window.exportProfileZip = exportProfileZip;
+
 
 function clearConsole() {
   document.getElementById('consoleOut').innerHTML='<span style="color:var(--muted)">// console cleared.</span>';
@@ -2939,7 +3295,7 @@ function exportMetricsDashboard() {
       </div>
     </div>`).join('');
 
-  const html = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>SLM Forge Dashboard — ' + profileName + '</title>\n<style>\n' +
+  const html = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Logmark Dashboard — ' + profileName + '</title>\n<style>\n' +
   '  *{margin:0;padding:0;box-sizing:border-box}\n' +
   '  body{font-family:"Segoe UI",system-ui,sans-serif;background:#07090c;color:#dde3ee;min-height:100vh;padding:32px 40px}\n' +
   '  a{color:#00e5a0}\n' +
@@ -3019,7 +3375,7 @@ function exportMetricsDashboard() {
   '<tbody>' + queryRows + '</tbody>\n' +
   '</table></div>\n' +
 
-  '<div class="footer">SLM Forge · Developer Studio · Metrics Report · ' + new Date().toISOString() + '</div>\n' +
+  '<div class="footer">Logmark · Developer Studio · Metrics Report · ' + new Date().toISOString() + '</div>\n' +
   '</body>\n</html>';
 
   // Download
@@ -3044,8 +3400,16 @@ function loadFromStorage() {
   try { const s = localStorage.getItem('slmforge_studio_profiles'); if(s) profiles=JSON.parse(s); } catch(e){}
 }
 function saveToStorage() {
-  try { localStorage.setItem('slmforge_studio_profiles', JSON.stringify(profiles)); } catch(e){}
+  try { localStorage.setItem('slmforge_studio_profiles', JSON.stringify(profiles)); }
+  catch(e){
+    console.error('[Studio] Save failed:', e);
+    toast('Could not save: ' + e.message, 'err');
+  }
 }
+window.addEventListener('kbstore-error', ev => {
+  const d = ev.detail || {};
+  if (d.kind === 'quota') toast('Browser storage is full. Your knowledge base could not be saved.', 'err');
+});
 
 async function newProfile() {
   try {
@@ -3107,7 +3471,8 @@ function switchToProfile(id) {
   selectedModel   = p.modelKey||'llama3b';
   examples        = [...(p.examples||[])];
   kbFiles         = [...(p.kbFiles||[])];
-  kbChunks        = [...(p.kbChunks||[])];
+  ({ chunks: kbChunks, tables: kbTables } = LogmarkEngine.splitTables(p.kbChunks));
+  kbTables        = [...(p.kbTables||[]), ...kbTables];
   if (kbChunks.length && !kbFiles.length) {
     const uniqueSrcs = [...new Set(kbChunks.map(c => c.src || 'Document'))];
     kbFiles = uniqueSrcs.map(srcName => {
@@ -3219,6 +3584,7 @@ function switchToProfile(id) {
 
   updateToolCheckboxes();
   renderModels(); renderPersonas(); renderExamples(); renderKbList(); updateKbStats(); refreshPreview();
+  renderPersonaPanel();
   
   // Update Active Assistant Banner details
   const bannerIcon = document.getElementById('activeAssistantIcon');
@@ -3253,6 +3619,7 @@ function saveProfile() {
   p.examples  = [...examples];
   p.kbFiles   = [...kbFiles];
   p.kbChunks  = [...kbChunks];
+  p.kbTables  = [...kbTables];
   p.tools     = [...selectedTools];
   p.task      = selectedPersona||'custom';
   p.params    = {...params};
@@ -4035,7 +4402,12 @@ async function publishProfile() {
   const kbChunksToSend = (p.kbChunks || []).map(c => ({
     text: c.text,
     src:  c.src || 'document',
-  }));
+    ...(c.page ? { page: c.page } : {}),
+    ...(c.page_end ? { page_end: c.page_end } : {}),
+    ...(c.sheet ? { sheet: c.sheet } : {}),
+    ...(c.heading ? { heading: c.heading } : {}),
+    ...(c.overlap ? { overlap: c.overlap } : {}),
+  })).concat((p.kbTables || []).map(t => ({ src: t.src, text: '', table: { sheet: t.sheet, headers: t.headers, rows: t.rows } })));
 
   const shareWithCommunity = document.getElementById('shareWithCommunityToggle')?.checked !== false;
   p.isPublic = shareWithCommunity;
@@ -4061,6 +4433,10 @@ async function publishProfile() {
     params:          {...params},
     strictMode:      strictMode,
     isPublic:        shareWithCommunity,
+    personas:           p.personas || [],
+    defaultPersonaId:   p.defaultPersonaId || '',
+    allowPersonaSwitch: !!p.allowPersonaSwitch,
+    disableUserPersonas: !!p.disableUserPersonas,
   };
 
   // ── Step 1: Update local state FIRST (publish always succeeds locally) ──
@@ -4167,7 +4543,7 @@ window.exportProfile = exportProfile;
 async function importProfile(input) {
   const f=input.files[0]; if(!f) return; input.value='';
   try {
-    const p=JSON.parse(await f.text());
+    const p = /\.zip$/i.test(f.name) ? await KBStore.importZip(f) : JSON.parse(await f.text());
     if(!p||typeof p!=='object'){toast('Invalid file','err');return;}
     
     // Check if we already have this profile in the studio
@@ -5078,7 +5454,7 @@ h1{font-size:32px;font-weight:900;margin-bottom:4px}
   <div class="rec-list">${recs.map(r=>`<div class="rec-item"><span class="rec-icon">${r.icon}</span><div>${r.text}</div></div>`).join('')}</div>
 </div>
 
-<div class="footer">SLM Forge · Leadership Report · Confidential · ${new Date().toISOString()}</div>
+<div class="footer">Logmark · Leadership Report · Confidential · ${new Date().toISOString()}</div>
 </body>
 </html>`;
 
@@ -5621,5 +5997,39 @@ window.exportTrainingData = exportTrainingData;
 
 </script>
 
+<script>
+let window_pendingKbData = [];
+let window_rustStagedChunks = [];
+let window_rustStagedTables = [];
+
+function updateTelemetryUI(files) {
+  document.getElementById('rustChunkingDashboard').style.display = 'block';
+  let groups = {};
+  for(let f of files) {
+    let ext = f.name.split('.').pop().toLowerCase();
+    if(!groups[ext]) groups[ext] = [];
+    groups[ext].push(f);
+  }
+  
+  let html = '';
+  for(let ext in groups) {
+    let count = groups[ext].length;
+    let rec = (ext === 'csv' || ext === 'xlsx') ? 'dense' : (ext === 'pdf' ? 'recursive' : 'semantic');
+    html += `<div style="background:var(--bg); padding:10px; border-radius:6px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between;">
+               <div>
+                 <strong style="color:var(--a2);">${ext.toUpperCase()}</strong>
+                 <span style="font-size:11px; color:var(--text2); margin-left:8px;">${count} file(s)</span>
+               </div>
+               <select id="strat_${ext}" style="padding:6px; border-radius:4px; background:var(--surface2); border:1px solid var(--border2); color:var(--text); font-size:11px; outline:none;">
+                 <option value="recursive" ${rec==='recursive'?'selected':''}>Standard (Articles/Docs)</option>
+                 <option value="dense" ${rec==='dense'?'selected':''}>Data Heavy (Spreadsheets)</option>
+                 <option value="semantic" ${rec==='semantic'?'selected':''}>Semantic (Mixed/Unstructured)</option>
+               </select>
+             </div>`;
+  }
+  document.getElementById('fileTypeGroups').innerHTML = html;
+}
+
+</script>
 </body>
 </html>

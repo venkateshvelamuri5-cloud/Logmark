@@ -9310,7 +9310,9 @@ window.sendMsg = async function() {
       // measured answers correct (Llama-3.2-3B, labour-codes questions) and cut
       // the wait from ~46s to ~18s. Cloud and remote GPU servers keep 4096.
       const localModel = engine !== CloudEngine && !logmarkCloudEnabled() && /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(getModelServerUrl());
-      const DOC_CONTEXT_CAP = localModel ? 900 : 4096;
+      // Logmark Cloud runs on Groq's free tier, which allows 8,000 tokens a
+      // minute for the whole team, so each question sends ~1,500.
+      const DOC_CONTEXT_CAP = localModel ? 900 : (logmarkCloudEnabled() && engine !== CloudEngine ? 1500 : 4096);
       const histReserve = Math.min(1024, Math.floor(ctxLimit * 0.15));
       const docBudgetTok = Math.max(400, Math.min(DOC_CONTEXT_CAP, inputBudget - instTok - userTok - histReserve - 128));
       try {

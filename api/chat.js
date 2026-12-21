@@ -43,11 +43,21 @@ async function handlePrebuilt(req, res) {
   // gpt-oss models think before answering; keep that short for speed.
   if (/gpt-oss/.test(model)) body.reasoning_effort = 'low';
 
-  const apiRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+  // The free tier allows 8,000 tokens a minute; when a burst of questions
+  // hits it, Groq says how long to wait. Wait (up to 6s) and try again.
+  const callGroq = () => fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqApiKey}` },
     body: JSON.stringify(body),
   });
+  let apiRes = await callGroq();
+  for (let attempt = 0; apiRes.status === 429 && attempt < 2; attempt++) {
+    const hinted = parseFloat(apiRes.headers.get('retry-after') || '');
+    const waitMs = Math.min(6000, Math.max(1000, (Number.isFinite(hinted) ? hinted : 2) * 1000));
+    await apiRes.text().catch(() => '');
+    await new Promise(r => setTimeout(r, waitMs));
+    apiRes = await callGroq();
+  }
   if (!apiRes.ok) {
     const errTxt = await apiRes.text();
     console.error('[Cloud Chat prebuilt] Groq error', apiRes.status, errTxt.slice(0, 500));

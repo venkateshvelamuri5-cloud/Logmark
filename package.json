@@ -1,6 +1,6 @@
 {
   "name": "logmark",
-  "version": "9.0.10",
+  "version": "9.0.11",
   "author": "Logmark",
   "description": "Logmark - Local AI Model Platform",
   "main": "main.js",

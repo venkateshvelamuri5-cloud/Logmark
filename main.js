@@ -2891,19 +2891,36 @@ function startLocalServer() {
     }
 
     // Onboarding Database & Activation Manager
-    const LICENSE_SECRET = 'logmark-secret-key-32-chars-long';
-    const LICENSE_IV = 'logmark-iv-16-ch';
+    // Licenses are signed with an RSA private key that only the Logmark team
+    // holds (tools/license-tool.js keeps it outside the repo). The app checks
+    // the signature with this public key; it cannot make licenses itself.
+    // Replaced 2026-12-23: the previous key leaked, so licenses made before
+    // then must be reissued.
+    const LICENSE_PUBLIC_KEY_PEM = '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnui+5xq5lbSi2SuY/9IH\nmZJfKZc67sLegSzQvQGvU04z6Vzk916Pc1unfVAUxtMa8+ZCL67XLj/ctZbN7K0N\nQxqEJOuUxQ1AQG3Bp4pbBFZ/B6E4FmJY3ZNgEq9NXW9dBdvOpjXcQNtaRYxNzz12\nV9jo6KkHibtDFxsTp8ZpA/862CBXWLDj5R/YyoyCSrjySivaRkcF2A5GeXuDvftU\npBkjqeuq2H5oPIc+DoCfjNNrnZofUT2Ky8MAyrqTy7N307nGCKB8ePM+RQlc2L/4\nqxYzN/V+tLZPW7d4FluBd/qhF0lS/9AyZ/3g7reO2G+YUn+L890CP/Pr252ZM445\ncQIDAQAB\n-----END PUBLIC KEY-----';
 
-    function decryptLicenseKey(encryptedText) {
+    // Token format: base64(JSON { payload, signature }), payload =
+    // { customer, max_users, max_developers, max_admins, expires_at }.
+    function decryptLicenseKey(token) {
+      const crypto = require('crypto');
+      let tokenObj;
       try {
-        const crypto = require('crypto');
-        const decipher = crypto.createDecipheriv('aes-256-cbc', Buffer.from(LICENSE_SECRET), Buffer.from(LICENSE_IV));
-        let decrypted = decipher.update(encryptedText, 'hex', 'utf8');
-        decrypted += decipher.final('utf8');
-        return JSON.parse(decrypted);
+        tokenObj = JSON.parse(Buffer.from(String(token).trim(), 'base64').toString('utf8'));
       } catch (err) {
         throw new Error('Invalid or corrupted Enterprise License Key');
       }
+      const { payload, signature } = tokenObj || {};
+      if (!payload || !signature) throw new Error('Invalid or corrupted Enterprise License Key');
+      const ok = crypto.createVerify('SHA256').update(JSON.stringify(payload)).verify(LICENSE_PUBLIC_KEY_PEM, signature, 'base64');
+      if (!ok) throw new Error('This license key is not valid. Licenses issued before December 2026 need to be reissued.');
+      if (payload.expires_at && payload.expires_at !== 'Never' && Date.now() > new Date(payload.expires_at).getTime()) {
+        throw new Error('This license expired on ' + payload.expires_at);
+      }
+      return {
+        company: payload.customer,
+        licenseId: 'LIC-' + crypto.createHash('sha256').update(signature).digest('hex').slice(0, 12),
+        expiresAt: payload.expires_at || 'Never',
+        quotas: { userLimit: payload.max_users, devLimit: payload.max_developers, hitlLimit: payload.max_admins }
+      };
     }
 
     if (req.method === 'GET' && rawUrl === '/get-config') {
@@ -3165,38 +3182,11 @@ function startLocalServer() {
       return;
     }
 
-    function encryptLicenseKey(payload) {
-      try {
-        const crypto = require('crypto');
-        const cipher = crypto.createCipheriv('aes-256-cbc', Buffer.from(LICENSE_SECRET), Buffer.from(LICENSE_IV));
-        let encrypted = cipher.update(JSON.stringify(payload), 'utf8', 'hex');
-        encrypted += cipher.final('hex');
-        return encrypted;
-      } catch (err) {
-        throw new Error('License encryption failed: ' + err.message);
-      }
-    }
-
+    // Licenses are no longer made inside the app (anyone with the app could
+    // mint one). Use tools/license-tool.js on the Logmark team's machine.
     if (req.method === 'POST' && rawUrl === '/generate-license-key') {
-      let body = '';
-      req.on('data', chunk => { body += chunk; });
-      req.on('end', async () => {
-        try {
-          const payload = JSON.parse(body);
-          if (!payload.company || !payload.dbUrl || !payload.dbKey) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'Company Name, Database URL, and Connection Key are required' }));
-            return;
-          }
-
-          const encryptedKey = encryptLicenseKey(payload);
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, licenseKey: encryptedKey }));
-        } catch (e) {
-          res.writeHead(500, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: e.message }));
-        }
-      });
+      res.writeHead(410, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Licenses are issued by the Logmark team. Contact support for a license key.' }));
       return;
     }
 

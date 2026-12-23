@@ -120,6 +120,66 @@ function callMcpStdio(name, method, params, timeoutMs = 5000) {
 //  AUTOMATED NATIVE llama.cpp DOWNLOADER & LIFECYCLE MANAGER
 // ═══════════════════════════════════════════════════════════════
 const userDataDir = path.join(app.getPath('appData'), 'slm-forge');
+
+// ── Grandfathered licenses ──
+// The license signing key was replaced on 2026-12-23 because the old one
+// leaked. Licenses given out before then still work if they are listed here:
+//  - LEGACY_LICENSE_FINGERPRINTS: SHA-256 of each license code we issued
+//    (fingerprints only: the codes themselves never go in this public repo).
+//  - legacy-licenses.json in the user data folder: written once, on the first
+//    start of this version, with the license that computer was already using.
+//    That keeps existing customers working with nothing to do on upgrade.
+const LEGACY_LICENSE_FINGERPRINTS = [];
+const LEGACY_LICENSE_FILE = path.join(userDataDir, 'legacy-licenses.json');
+
+function licenseFingerprint(code) {
+  return require('crypto').createHash('sha256').update(String(code || '').trim()).digest('hex');
+}
+
+let _legacyFingerprints = null;
+// True only during the first run of this version on a computer: the app's
+// pages may then report a license they already had saved in the browser
+// storage (see /record-existing-license).
+let legacyRecordingOpen = false;
+function legacyLicenseFingerprints() {
+  if (_legacyFingerprints) return _legacyFingerprints;
+  const set = new Set(LEGACY_LICENSE_FINGERPRINTS);
+  try {
+    const saved = JSON.parse(fs.readFileSync(LEGACY_LICENSE_FILE, 'utf8'));
+    (saved.fingerprints || []).forEach(f => set.add(f));
+  } catch (e) {}
+  _legacyFingerprints = set;
+  return set;
+}
+
+// Runs once per computer, before the local server starts.
+function addLegacyFingerprint(code) {
+  let saved = { fingerprints: [] };
+  try { saved = JSON.parse(fs.readFileSync(LEGACY_LICENSE_FILE, 'utf8')); } catch (e) {}
+  const fp = licenseFingerprint(code);
+  if (!(saved.fingerprints || []).includes(fp)) {
+    saved.fingerprints = [...(saved.fingerprints || []), fp];
+    fs.writeFileSync(LEGACY_LICENSE_FILE, JSON.stringify(saved, null, 2), 'utf8');
+  }
+  _legacyFingerprints = null;
+}
+
+function snapshotLegacyLicense() {
+  try {
+    if (fs.existsSync(LEGACY_LICENSE_FILE)) return;
+    let key = '';
+    try { key = JSON.parse(fs.readFileSync(path.join(userDataDir, 'config.json'), 'utf8')).licenseKey || ''; } catch (e) {}
+    fs.mkdirSync(userDataDir, { recursive: true });
+    fs.writeFileSync(LEGACY_LICENSE_FILE, JSON.stringify({
+      note: 'License already active on this computer before the 2026-12-23 key change.',
+      fingerprints: key ? [licenseFingerprint(key)] : []
+    }, null, 2), 'utf8');
+    _legacyFingerprints = null;
+    legacyRecordingOpen = true;
+  } catch (e) {
+    console.error('[License] Could not record the existing license:', e.message);
+  }
+}
 const binDir = path.join(userDataDir, 'bin');
 const modelsDir = path.join(userDataDir, 'models');
 
@@ -2898,29 +2958,81 @@ function startLocalServer() {
     // then must be reissued.
     const LICENSE_PUBLIC_KEY_PEM = '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnui+5xq5lbSi2SuY/9IH\nmZJfKZc67sLegSzQvQGvU04z6Vzk916Pc1unfVAUxtMa8+ZCL67XLj/ctZbN7K0N\nQxqEJOuUxQ1AQG3Bp4pbBFZ/B6E4FmJY3ZNgEq9NXW9dBdvOpjXcQNtaRYxNzz12\nV9jo6KkHibtDFxsTp8ZpA/862CBXWLDj5R/YyoyCSrjySivaRkcF2A5GeXuDvftU\npBkjqeuq2H5oPIc+DoCfjNNrnZofUT2Ky8MAyrqTy7N307nGCKB8ePM+RQlc2L/4\nqxYzN/V+tLZPW7d4FluBd/qhF0lS/9AyZ/3g7reO2G+YUn+L890CP/Pr252ZM445\ncQIDAQAB\n-----END PUBLIC KEY-----';
 
+    // Licenses handed out before the key change (old RSA key, or the older
+    // AES format) keep working only if they are on the grandfathered list:
+    // see legacyLicenseFingerprints() at the top of this file. Any other
+    // license made with the old, leaked key is rejected.
+    const LEGACY_LICENSE_PUBLIC_KEY_PEM = '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnzjpJtEFQlK6KtKGEgIy\nVUGPtWfFFANnx9pgGU3Tgr2MoXsAudIJpHtVusWaJ09a1pxX0cFqDGLYa0jaDVNq\n25MkCC51hHTOlYsKw8SfKNzi06Dm4shDpfpx63Eo9FF2uLXLiJMGP/inP/+8sv2g\ntvaAYBy8Y15zF8FXz1EL3LvAbe+NCYorHcUltJOyyddKblYPMVeHMbC8WuIXJi3b\nfttz6ZpEiskMODup2F/aiYumWEY+6FGDb6OYspfseJop0eKALsEXFB+yaZNWEVqd\nNaFFxwAcHlnZ7ELUE7v095xPw7IEq/EPX+DuUTxwGx4MYn2gBV8KRsthwuCS0CLn\nKwIDAQAB\n-----END PUBLIC KEY-----';
+    // The old AES secret is already public in the git history. It is kept
+    // only to read grandfathered licenses, never to make new ones.
+    const LEGACY_LICENSE_SECRET = 'logmark-secret-key-32-chars-long';
+    const LEGACY_LICENSE_IV = 'logmark-iv-16-ch';
+
     // Token format: base64(JSON { payload, signature }), payload =
     // { customer, max_users, max_developers, max_admins, expires_at }.
     function decryptLicenseKey(token) {
       const crypto = require('crypto');
-      let tokenObj;
-      try {
-        tokenObj = JSON.parse(Buffer.from(String(token).trim(), 'base64').toString('utf8'));
-      } catch (err) {
-        throw new Error('Invalid or corrupted Enterprise License Key');
-      }
+      const raw = String(token || '').trim();
+      let tokenObj = null;
+      try { tokenObj = JSON.parse(Buffer.from(raw, 'base64').toString('utf8')); } catch (err) {}
       const { payload, signature } = tokenObj || {};
-      if (!payload || !signature) throw new Error('Invalid or corrupted Enterprise License Key');
-      const ok = crypto.createVerify('SHA256').update(JSON.stringify(payload)).verify(LICENSE_PUBLIC_KEY_PEM, signature, 'base64');
-      if (!ok) throw new Error('This license key is not valid. Licenses issued before December 2026 need to be reissued.');
-      if (payload.expires_at && payload.expires_at !== 'Never' && Date.now() > new Date(payload.expires_at).getTime()) {
-        throw new Error('This license expired on ' + payload.expires_at);
-      }
-      return {
-        company: payload.customer,
-        licenseId: 'LIC-' + crypto.createHash('sha256').update(signature).digest('hex').slice(0, 12),
-        expiresAt: payload.expires_at || 'Never',
-        quotas: { userLimit: payload.max_users, devLimit: payload.max_developers, hitlLimit: payload.max_admins }
+      const fromSigned = () => {
+        if (payload.expires_at && payload.expires_at !== 'Never' && Date.now() > new Date(payload.expires_at).getTime()) {
+          throw new Error('This license expired on ' + payload.expires_at);
+        }
+        return {
+          company: payload.customer,
+          licenseId: 'LIC-' + crypto.createHash('sha256').update(signature).digest('hex').slice(0, 12),
+          expiresAt: payload.expires_at || 'Never',
+          quotas: { userLimit: payload.max_users, devLimit: payload.max_developers, hitlLimit: payload.max_admins }
+        };
       };
+      const verifiesWith = (pem) => {
+        try { return crypto.createVerify('SHA256').update(JSON.stringify(payload)).verify(pem, signature, 'base64'); } catch (e) { return false; }
+      };
+      if (payload && signature && verifiesWith(LICENSE_PUBLIC_KEY_PEM)) return fromSigned();
+
+      if (legacyLicenseFingerprints().has(licenseFingerprint(raw))) {
+        if (payload && signature && verifiesWith(LEGACY_LICENSE_PUBLIC_KEY_PEM)) return fromSigned();
+        try {
+          const decipher = crypto.createDecipheriv('aes-256-cbc', Buffer.from(LEGACY_LICENSE_SECRET), Buffer.from(LEGACY_LICENSE_IV));
+          let decrypted = decipher.update(raw, 'hex', 'utf8');
+          decrypted += decipher.final('utf8');
+          return JSON.parse(decrypted);
+        } catch (e) {}
+      }
+      throw new Error('This license key is not valid. Please contact Logmark for a new license key.');
+    }
+
+    // A license made with the old key or old format (not checked against the
+    // grandfathered list). Used only by /record-existing-license.
+    function isLegacyLicense(raw) {
+      const crypto = require('crypto');
+      try {
+        const { payload, signature } = JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
+        if (payload && signature && crypto.createVerify('SHA256').update(JSON.stringify(payload)).verify(LEGACY_LICENSE_PUBLIC_KEY_PEM, signature, 'base64')) return true;
+      } catch (e) {}
+      try {
+        const decipher = crypto.createDecipheriv('aes-256-cbc', Buffer.from(LEGACY_LICENSE_SECRET), Buffer.from(LEGACY_LICENSE_IV));
+        JSON.parse(decipher.update(raw, 'hex', 'utf8') + decipher.final('utf8'));
+        return true;
+      } catch (e) {}
+      return false;
+    }
+
+    if (req.method === 'POST' && rawUrl === '/record-existing-license') {
+      let body = '';
+      req.on('data', chunk => { body += chunk; });
+      req.on('end', () => {
+        let recorded = false;
+        try {
+          const raw = String(JSON.parse(body).licenseKey || '').trim();
+          if (legacyRecordingOpen && raw && isLegacyLicense(raw)) { addLegacyFingerprint(raw); recorded = true; }
+        } catch (e) {}
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ recorded }));
+      });
+      return;
     }
 
     if (req.method === 'GET' && rawUrl === '/get-config') {
@@ -4965,6 +5077,7 @@ function startDocEngine() {
 }
 
 app.whenReady().then(() => {
+  snapshotLegacyLicense();
   startLocalServer();
   startDocEngine();
   // Start silent background downloader for llama.cpp binary

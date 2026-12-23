@@ -20,15 +20,19 @@ const PRIVATE_KEY_FILE = process.env.LOGMARK_LICENSE_KEY_FILE ||
 function showHelp() {
   console.log(`
 Usage:
-  node keygen_license.js keygen
+  node license-tool.js keygen
     Generates a secure RSA keypair for license signing.
     Saves the private key to ~/.logmark-license/license_private.pem (outside the repo).
     Prints the public JWK key to be copied into 'config.js'.
 
-  node keygen_license.js sign "<Customer Name>" <users> <developers> <admins> "<Expiry YYYY-MM-DD>"
+  node license-tool.js sign "<Customer Name>" <users> <developers> <admins> "<Expiry YYYY-MM-DD>"
     Signs a license payload using the private key.
     Generates a Base64 enterprise license key token.
-    Example: node keygen_license.js sign "Acme Corp" 10 2 1 "2026-12-31"
+    Example: node license-tool.js sign "Acme Corp" 10 2 1 "2026-12-31"
+
+  node license-tool.js fingerprint <file with one license code per line>
+    Prints fingerprints of licenses issued before the key change, to paste
+    into LEGACY_LICENSE_FINGERPRINTS in main.js.
 `);
 }
 
@@ -80,7 +84,7 @@ function generateKeys() {
 function signLicense(customer, users, devs, admins, expiry) {
   if (!fs.existsSync(PRIVATE_KEY_FILE)) {
     console.error(`❌ Error: Private key file not found at: ${PRIVATE_KEY_FILE}`);
-    console.error('Run "node keygen_license.js keygen" first to generate key files.');
+    console.error('Run "node license-tool.js keygen" first to generate key files.');
     process.exit(1);
   }
 
@@ -133,6 +137,24 @@ function signLicense(customer, users, devs, admins, expiry) {
   console.log('ENTERPRISE LICENSE KEY (Copy and paste in Orchestrator Dashboard):\n');
   console.log(licenseToken);
   console.log('------------------------------------------------------------\n');
+
+  // Keep a register of every license issued, next to the private key.
+  const register = path.join(path.dirname(PRIVATE_KEY_FILE), 'issued-licenses.csv');
+  if (!fs.existsSync(register)) fs.writeFileSync(register, 'issued_on,customer,expires,fingerprint,license\n');
+  fs.appendFileSync(register, [new Date().toISOString().slice(0, 10), JSON.stringify(customer), expiry, fingerprint(licenseToken), licenseToken].join(',') + '\n');
+  console.log('Recorded in ' + register);
+}
+
+function fingerprint(code) {
+  return crypto.createHash('sha256').update(String(code).trim()).digest('hex');
+}
+
+// Prints the fingerprints of license codes listed one per line in a file,
+// for LEGACY_LICENSE_FINGERPRINTS in main.js. The codes are never printed.
+function fingerprintFile(file) {
+  const codes = fs.readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  console.log(`${codes.length} license code(s) read. Fingerprints:`);
+  codes.forEach(c => console.log(`  '${fingerprint(c)}',`));
 }
 
 // CLI routing
@@ -147,6 +169,8 @@ if (command === 'keygen') {
     process.exit(1);
   }
   signLicense(args[1], args[2], args[3], args[4], args[5]);
+} else if (command === 'fingerprint' && args[1]) {
+  fingerprintFile(args[1]);
 } else {
   showHelp();
 }

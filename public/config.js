@@ -103,6 +103,18 @@ async function verifyLicenseToken(tokenString) {
   if (_cachedLicensePayload && _cachedLicensePayload._rawToken === tokenString) {
     return _cachedLicensePayload;
   }
+  // First run after the 2026-12-23 key change: let the app keep a license it
+  // was already using (the server ignores this at any other time).
+  if (!window._legacyLicenseReported) {
+    window._legacyLicenseReported = true;
+    try {
+      await fetch('/record-existing-license', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: tokenString })
+      });
+    } catch (e) {}
+  }
   try {
     const response = await fetch('/validate-enterprise-key', {
       method: 'POST',
